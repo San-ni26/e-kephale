@@ -1,0 +1,97 @@
+import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { connection, NextResponse } from "next/server";
+
+import { getAuthContext } from "@/lib/auth";
+import { getPrisma } from "@/lib/prisma";
+import { getS3Bucket, getS3Client } from "@/lib/s3";
+
+interface RouteParams {
+  params: Promise<{ id: string }>;
+}
+
+/**
+ * GET /api/messages/[id]/media — sert une pièce jointe de discussion depuis
+ * le bucket S3 privé. Réservé aux participants de la conversation.
+ * Supporte les requêtes HTTP Range (lecture/seek des vidéos et audios).
+ */
+export async function GET(request: Request, { params }: RouteParams) {
+  await connection();
+  const auth = await getAuthContext();
+  if (!auth) {
+    return NextResponse.json(
+      { error: "Non authentifié." },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const { id } = await params;
+  const message = await getPrisma().message.findFirst({
+    where: {
+      id,
+      mediaKey: { not: null },
+      conversation: { participants: { some: { userId: auth.user.id } } },
+    },
+    select: { mediaKey: true, mimeType: true },
+  });
+  if (!message?.mediaKey) {
+    return NextResponse.json(
+      { error: "Pièce jointe introuvable." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const range = request.headers.get("range");
+  const rangeMatch = range?.match(/^bytes=(\d*)-(\d*)$/);
+
+  try {
+    const result = await getS3Client().send(
+      new GetObjectCommand({
+        Bucket: getS3Bucket(),
+        Key: message.mediaKey,
+        Range: rangeMatch ? range ?? undefined : undefined,
+      }),
+    );
+
+    if (!result.Body) {
+      return NextResponse.json(
+        { error: "Pièce jointe introuvable." },
+        { status: 404 },
+      );
+    }
+
+    const headers = new Headers({
+      "Content-Type": result.ContentType ?? message.mimeType ?? "application/octet-stream",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline",
+    });
+    if (result.ContentLength !== undefined) {
+      headers.set("Content-Length", String(result.ContentLength));
+    }
+    if (result.ContentRange) {
+      headers.set("Content-Range", result.ContentRange);
+    }
+
+    return new Response(result.Body.transformToWebStream(), {
+      status: result.ContentRange ? 206 : 200,
+      headers,
+    });
+  } catch (error) {
+    const name =
+      typeof error === "object" && error && "name" in error
+        ? (error as { name?: string }).name
+        : "";
+    if (name === "NoSuchKey" || name === "NotFound") {
+      return NextResponse.json(
+        { error: "Pièce jointe introuvable." },
+        { status: 404 },
+      );
+    }
+    console.error("[messages/media] stream failed:", (error as Error).message);
+    return NextResponse.json(
+      { error: "Impossible de lire la pièce jointe." },
+      { status: 500 },
+    );
+  }
+}

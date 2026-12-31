@@ -1,0 +1,29 @@
+# dependencies & build output
+node_modules
+.next
+out
+coverage
+lib/generated
+*.tsbuildinfo
+
+# secrets & local env (never bake into images)
+.env
+.env.*
+!.env.example
+
+# version control & tooling
+.git
+.gitignore
+.claude
+.agents
+.windsurf
+skills-lock.json
+.DS_Store
+
+# docs & local data
+docs
+README.md
+docker/data
+docker/certs
+backups
+*.log

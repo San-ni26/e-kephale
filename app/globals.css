@@ -1,26 +1,608 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
   }
 }
 
-body {
-  background: var(--background);
+/* ── Utilities & effects ─────────────────────────────────────────────────── */
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ek-heart-burst {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  60% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.animate-heart-burst {
+  animation: ek-heart-burst 0.75s ease-out forwards;
+}
+
+@keyframes ek-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.ek-user-dot {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.ek-user-dot::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.28);
+  animation: ek-pulse 1.8s ease-out infinite;
+}
+
+.ek-user-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Carte Mali auto-hébergée (Leaflet sans tuiles externes) ─────────────── */
+
+:root {
+  --mali-bg: #f4f2ec;
+  --mali-land: #fbfaf7;
+  --mali-land-alt: #f1eee5;
+  --mali-border: #1c1917;
+  --mali-region-stroke: rgba(28, 25, 23, 0.14);
+  --mali-grid: rgba(28, 25, 23, 0.06);
+  --mali-river: #7fa9d6;
+  --mali-water-label: #3f76b8;
+  --mali-region-label: rgba(28, 25, 23, 0.42);
+  --mali-city: #1c1917;
+  --mali-city-label: #292524;
+  --mali-neighborhood-label: rgba(41, 37, 36, 0.62);
+  --mali-neighbor: rgba(28, 25, 23, 0.3);
+  --mali-halo: rgba(255, 255, 255, 0.92);
+  --mali-urban: #f0e7d5;
+  --mali-road-local: #ffffff;
+  --mali-road-local-casing: #e3ded2;
+  --mali-road-tertiary: #fffdf8;
+  --mali-road-tertiary-casing: #d8d1c1;
+  --mali-road-secondary: #fce8a6;
+  --mali-road-secondary-casing: #dcc67f;
+  --mali-road-primary: #fbc95c;
+  --mali-road-primary-casing: #d6a43e;
+  --mali-road-trunk: #f7a93c;
+  --mali-road-trunk-casing: #c97e1c;
+}
+
+.dark {
+  --mali-bg: #0c0d10;
+  --mali-land: #16181d;
+  --mali-land-alt: #121419;
+  --mali-border: #f5f5f4;
+  --mali-region-stroke: rgba(255, 255, 255, 0.12);
+  --mali-grid: rgba(255, 255, 255, 0.05);
+  --mali-river: #3d6fa8;
+  --mali-water-label: #6b9bd8;
+  --mali-region-label: rgba(255, 255, 255, 0.36);
+  --mali-city: #fafaf9;
+  --mali-city-label: #e7e5e4;
+  --mali-neighborhood-label: rgba(231, 229, 228, 0.55);
+  --mali-neighbor: rgba(255, 255, 255, 0.26);
+  --mali-halo: rgba(12, 13, 16, 0.9);
+  --mali-urban: #1a1a17;
+  --mali-road-local: #2b2e35;
+  --mali-road-local-casing: #1b1d22;
+  --mali-road-tertiary: #343842;
+  --mali-road-tertiary-casing: #1d2026;
+  --mali-road-secondary: #474335;
+  --mali-road-secondary-casing: #25231d;
+  --mali-road-primary: #5f4d2b;
+  --mali-road-primary-casing: #2d2517;
+  --mali-road-trunk: #735524;
+  --mali-road-trunk-casing: #33270f;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  background: var(--mali-bg);
+  height: 100%;
+  width: 100%;
+  z-index: 0;
+}
+
+.leaflet-overlay-pane path.mali-region {
+  fill: var(--mali-land);
+  fill-opacity: 0.92;
+  stroke: var(--mali-region-stroke);
+  stroke-width: 0.9;
+  pointer-events: none;
+}
+
+.leaflet-overlay-pane path.mali-region-alt {
+  fill: var(--mali-land-alt);
+}
+
+.leaflet-overlay-pane path.mali-country {
+  fill: none;
+  stroke: var(--mali-border);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.leaflet-overlay-pane path.mali-grid {
+  stroke: var(--mali-grid);
+  stroke-dasharray: 3 5;
+  pointer-events: none;
+}
+
+.leaflet-overlay-pane path.mali-road {
+  stroke: var(--mali-road-secondary);
+  fill: none;
+  pointer-events: none;
+}
+
+.leaflet-overlay-pane path.mali-urban {
+  fill: var(--mali-urban);
+  fill-opacity: 0.55;
+  stroke: none;
+  pointer-events: none;
+}
+
+.leaflet-overlay-pane path.mali-river {
+  stroke: var(--mali-river);
+  fill: none;
+  stroke-linejoin: round;
+  stroke-opacity: 0.85;
+  pointer-events: none;
+}
+
+.leaflet-overlay-pane path.mali-minor-city {
+  fill: var(--mali-city);
+  fill-opacity: 0.55;
+  stroke: var(--mali-halo);
+  stroke-width: 0.8;
+}
+
+.mali-label-icon,
+.mali-city-icon {
+  background: transparent !important;
+  border: none !important;
+  pointer-events: none !important;
+  white-space: nowrap;
+}
+
+.mali-region-label {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mali-region-label);
+  text-shadow: 0 0 4px var(--mali-halo);
+}
+
+.mali-neighbor-label {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: var(--mali-neighbor);
+  text-shadow: 0 0 4px var(--mali-halo);
+}
+
+.mali-water-label {
+  display: block;
+  text-align: center;
+  font-size: 9.5px;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: var(--mali-water-label);
+  text-shadow:
+    0 0 3px var(--mali-halo),
+    0 0 3px var(--mali-halo);
+}
+
+.mali-neighborhood-label {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mali-neighborhood-label);
+  text-shadow:
+    0 0 3px var(--mali-halo),
+    0 0 3px var(--mali-halo);
+}
+
+.mali-city-icon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mali-city-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--mali-city);
+  box-shadow: 0 0 0 2px var(--mali-halo);
+}
+
+.mali-city-dot-capital {
+  width: 9px;
+  height: 9px;
+  background: var(--mali-city);
+  box-shadow:
+    0 0 0 2px var(--mali-halo),
+    0 0 0 4px var(--mali-city);
+}
+
+.mali-city-name {
+  display: block;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--mali-city-label);
+  text-shadow:
+    0 0 3px var(--mali-halo),
+    0 0 3px var(--mali-halo);
+}
+
+.mali-city-name-major {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mali-city-name-capital {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.leaflet-control-zoom a {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: var(--muted) !important;
+}
+
+/* Tuiles OpenStreetMap : léger assombrissement en thème sombre */
+.dark .leaflet-tile-pane {
+  filter: brightness(0.78) contrast(1.05);
+}
+
+/* Contrôles personnalisés de la carte (zoom, ma position, recentrage) */
+.ek-map-controls {
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  z-index: 800;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+
+.ek-map-control-group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--background) 92%, transparent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(10px);
+}
+
+.ek-map-control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  background: transparent;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.ek-map-control-btn:hover {
+  background: var(--muted);
+}
+
+.ek-map-control-btn:active {
+  background: var(--accent);
+}
+
+.ek-map-control-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.ek-map-control-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ek-map-control-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ek-map-control-sep {
+  height: 1px;
+  margin: 0 0.35rem;
+  background: var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-pane,
+  .leaflet-zoom-animated {
+    transition: none !important;
+  }
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+
+.leaflet-tooltip {
+  background: var(--popover);
+  border-color: var(--border);
+  color: var(--popover-foreground);
+  font-size: 11px;
+}
+
+:root {
+  --route-casing: #ffffff;
+  --route-line: #2563eb;
+  --route-fallback: #d97706;
+}
+
+.dark {
+  --route-casing: #18181b;
+  --route-line: #60a5fa;
+  --route-fallback: #fbbf24;
+}
+
+.leaflet-overlay-pane path.ek-route-casing {
+  fill: none;
+  stroke: var(--route-casing);
+  stroke-opacity: 0.92;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leaflet-overlay-pane path.ek-route-line {
+  fill: none;
+  stroke: var(--route-line);
+  stroke-opacity: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leaflet-overlay-pane path.ek-route-fallback {
+  stroke: var(--route-fallback);
+  stroke-dasharray: 4 8;
+}
+
+.ek-delivery-courier {
+  background: transparent !important;
+  border: none !important;
+}
+
+.ek-courier-dot {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.ek-courier-dot::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.24);
+  animation: ek-pulse 1.8s ease-out infinite;
+}
+
+.ek-courier-dot::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes ek-voice-wave {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.ek-voice-live-bar {
+  height: 1.25rem;
+  transform-origin: center;
+  animation: ek-voice-wave 0.85s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ek-voice-live-bar {
+    animation: none;
+    transform: scaleY(0.6);
+  }
 }

@@ -1,0 +1,33 @@
+{
+	admin off
+}
+
+# Site address comes from APP_DOMAIN (default: localhost).
+# Caddy provisions TLS automatically (Let's Encrypt for real domains, internal
+# CA for localhost). HTTP requests are redirected to HTTPS.
+{$APP_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Reels et vidéos de discussion acceptent jusqu'à 30 Mo (multipart + marge).
+	request_body {
+		max_size 35MB
+	}
+
+	# Journal d'accès JSON sur stdout (les en-têtes sensibles sont caviardés
+	# par Caddy par défaut). À collecter par le système de logs de l'hôte.
+	log {
+		output stdout
+		format json
+	}
+
+	reverse_proxy app:3000 {
+		# Flux SSE (/api/realtime) : ne pas tamponner les réponses.
+		flush_interval -1
+	}
+
+	header {
+		-Server
+		-X-Powered-By
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+	}
+}
