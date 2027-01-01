@@ -283,6 +283,8 @@ export interface ConversationBusiness {
 export interface ConversationSummary {
   id: string;
   business: ConversationBusiness | null;
+  /** Vrai quand l'utilisateur connecté est le propriétaire de la boutique. */
+  isBusinessOwner: boolean;
   other: ConversationParticipant | null;
   lastMessage: {
     id: string;
@@ -310,5 +312,7 @@ export interface ChatMessage {
 export interface ConversationThreadInfo {
   id: string;
   business: ConversationBusiness | null;
+  /** Vrai quand l'utilisateur connecté est le propriétaire de la boutique. */
+  isBusinessOwner: boolean;
   other: ConversationParticipant | null;
 }

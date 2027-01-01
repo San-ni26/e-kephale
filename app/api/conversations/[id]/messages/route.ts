@@ -36,7 +36,15 @@ export async function GET(request: Request, { params }: RouteParams) {
       participants: { some: { userId: auth.user.id } },
     },
     include: {
-      business: { select: { id: true, name: true, category: true, phone: true } },
+      business: {
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          phone: true,
+          ownerId: true,
+        },
+      },
       participants: {
         include: { user: { select: { id: true, name: true } } },
       },
@@ -64,7 +72,15 @@ export async function GET(request: Request, { params }: RouteParams) {
   return jsonWithEtag(request, {
     conversation: {
       id: conversation.id,
-      business: conversation.business,
+      business: conversation.business
+        ? {
+            id: conversation.business.id,
+            name: conversation.business.name,
+            category: conversation.business.category,
+            phone: conversation.business.phone,
+          }
+        : null,
+      isBusinessOwner: conversation.business?.ownerId === auth.user.id,
       other: other
         ? { id: other.user.id, name: other.user.name ?? "Utilisateur" }
         : null,

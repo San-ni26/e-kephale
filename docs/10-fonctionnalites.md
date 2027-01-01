@@ -102,13 +102,14 @@ Le numéro de téléphone n'est pas encore vérifié par code OTP (`User.phoneVe
 
 - **Modèle** : `Conversation` (optionnellement liée à un `Business`), `ConversationParticipant` (avec `lastReadAt` pour le compteur de non-lus), `Message` (`kind` : `TEXT`, `IMAGE`, `VIDEO`, `AUDIO` ; `content`, `mediaKey` S3 privée, `mimeType`, `mediaSize`).
 - **Routes API** :
-  - `GET /api/conversations` : boîte de réception de l'utilisateur, triée par dernière activité, avec dernier message (type inclus), autre participant, commerce (incluant son téléphone) et nombre de non-lus ;
+  - `GET /api/conversations` : boîte de réception de l'utilisateur, triée par dernière activité, avec dernier message (type inclus), autre participant, commerce (incluant son téléphone), nombre de non-lus et indicateur `isBusinessOwner` (vrai quand l'utilisateur est le propriétaire de la boutique de la conversation) ;
   - `POST /api/conversations` : crée ou réouvre la conversation entre l'utilisateur et le propriétaire d'un commerce (refus si c'est son propre commerce ou si le commerce n'a pas de propriétaire) ;
   - `GET` / `POST /api/conversations/[id]/messages` : fil (200 derniers messages) et envoi texte (2000 caractères max, rate limit 60/min/utilisateur, mise à jour de `updatedAt` et `lastReadAt`) ;
   - `POST /api/conversations/[id]/media` : envoi d'une pièce jointe (`multipart/form-data`, champ `file`) par un participant, rate limit 60/10 min, validation par **magic bytes** : photos JPEG/PNG/WebP (5 Mo max), vidéos MP4/MOV/WebM (30 Mo max), notes vocales WebM/OGG/MP4/MP3/WAV (10 Mo max) ; stockage S3 privé `messages/<conversationId>/<userId>/<uuid>.<ext>`, création `Message` + `Upload` + audit, publication SSE `messages` ;
   - `GET /api/messages/[messageId]/media` : lecture authentifiée de la pièce jointe (participant à la conversation uniquement), support des requêtes HTTP `Range` pour la lecture/seek audio et vidéo ;
   - `POST /api/conversations/[id]/read` : marque la discussion comme lue.
 - **Interface** (`components/messages/messages-page.tsx`) :
+  - **séparation personnel / boutique** : deux onglets « Personnel » et « Boutique » filtrent les discussions selon `isBusinessOwner` (compteurs de non-lus par onglet) ; côté boutique, le titre d'une conversation est le **nom du client** (`other.name`) et non celui de la boutique, avec le nom de la boutique en contexte et le badge « Client » dans le fil ; côté client, le titre reste le nom du commerce ;
   - mobile : la liste et le fil se remplacent (bouton retour), l'identifiant de conversation est reflété dans l'URL (`?c=<id>`) via `history.replaceState` (évite le besoin de `useSearchParams`/Suspense) ;
   - desktop : liste à gauche, fil à droite, état vide « Sélectionnez une discussion » ;
   - recherche : barre de recherche des discussions et dialogue « Nouvelle discussion » filtrent par nom, catégorie, adresse et **numéro de téléphone complet** (au moins 7 chiffres, avec ou sans indicatif, espaces ou séparateurs : `70 00 00 04` trouve `+22370000004`) ;

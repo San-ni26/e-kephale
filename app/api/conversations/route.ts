@@ -26,6 +26,23 @@ function pickOtherParticipant(
   return { id: other.user.id, name: other.user.name ?? "Utilisateur" };
 }
 
+function publicBusiness(
+  business: {
+    id: string;
+    name: string;
+    category: string;
+    phone: string | null;
+  } | null,
+) {
+  if (!business) return null;
+  return {
+    id: business.id,
+    name: business.name,
+    category: business.category,
+    phone: business.phone,
+  };
+}
+
 /** GET /api/conversations — inbox for the signed-in user. */
 export async function GET(request: Request) {
   await connection();
@@ -42,7 +59,15 @@ export async function GET(request: Request) {
     where: { participants: { some: { userId: auth.user.id } } },
     orderBy: { updatedAt: "desc" },
     include: {
-      business: { select: { id: true, name: true, category: true, phone: true } },
+      business: {
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          phone: true,
+          ownerId: true,
+        },
+      },
       participants: {
         include: { user: { select: { id: true, name: true } } },
       },
@@ -77,7 +102,8 @@ export async function GET(request: Request) {
 
       return {
         id: conversation.id,
-        business: conversation.business,
+        business: publicBusiness(conversation.business),
+        isBusinessOwner: conversation.business?.ownerId === auth.user.id,
         other: pickOtherParticipant(conversation.participants, auth.user.id),
         lastMessage: conversation.messages[0] ?? null,
         unreadCount,
@@ -152,7 +178,15 @@ export async function POST(request: Request) {
   }
 
   const include = {
-    business: { select: { id: true, name: true, category: true, phone: true } },
+    business: {
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        phone: true,
+        ownerId: true,
+      },
+    },
     participants: {
       include: { user: { select: { id: true, name: true } } },
     },
@@ -174,7 +208,8 @@ export async function POST(request: Request) {
       {
         conversation: {
           id: existing.id,
-          business: existing.business,
+          business: publicBusiness(existing.business),
+          isBusinessOwner: existing.business?.ownerId === auth.user.id,
           other: pickOtherParticipant(existing.participants, auth.user.id),
           lastMessage: null,
           unreadCount: 0,
@@ -205,7 +240,8 @@ export async function POST(request: Request) {
     {
       conversation: {
         id: created.id,
-        business: created.business,
+        business: publicBusiness(created.business),
+        isBusinessOwner: created.business?.ownerId === auth.user.id,
         other: pickOtherParticipant(created.participants, auth.user.id),
         lastMessage: null,
         unreadCount: 0,

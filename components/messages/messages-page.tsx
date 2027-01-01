@@ -21,6 +21,7 @@ import {
   Search,
   SendHorizontal,
   Store,
+  UserRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -92,9 +93,16 @@ const LIVE_BARS = Array.from({ length: 24 }, (_, index) => ({
 function conversationTitle(conversation: {
   business: { name: string } | null;
   other: { name: string } | null;
+  isBusinessOwner?: boolean;
 }): string {
+  // Côté boutique, on affiche le nom du client ; côté client, le nom du commerce.
+  if (conversation.isBusinessOwner) {
+    return conversation.other?.name ?? "Client";
+  }
   return conversation.business?.name ?? conversation.other?.name ?? "Discussion";
 }
+
+type InboxScope = "personal" | "business";
 
 function NewConversationDialog({
   open,
@@ -288,6 +296,18 @@ export function MessagesPage() {
     () => inboxQuery.data?.conversations ?? [],
     [inboxQuery.data],
   );
+  const activeConversation = useMemo(
+    () => conversations.find((item) => item.id === activeId) ?? null,
+    [conversations, activeId],
+  );
+  const personalConversations = useMemo(
+    () => conversations.filter((item) => !item.isBusinessOwner),
+    [conversations],
+  );
+  const businessConversations = useMemo(
+    () => conversations.filter((item) => item.isBusinessOwner),
+    [conversations],
+  );
   const inboxLoading = inboxQuery.loading;
   const inboxError = inboxQuery.error;
   const threadInfo = threadQuery.data?.conversation ?? null;
@@ -306,7 +326,19 @@ export function MessagesPage() {
   const [uploading, setUploading] = useState(false);
   const [viewerMessageId, setViewerMessageId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const [scope, setScope] = useState<InboxScope>("personal");
   const [query, setQuery] = useState("");
+
+  const scopedConversations =
+    scope === "business" ? businessConversations : personalConversations;
+  const personalUnread = personalConversations.reduce(
+    (total, item) => total + item.unreadCount,
+    0,
+  );
+  const businessUnread = businessConversations.reduce(
+    (total, item) => total + item.unreadCount,
+    0,
+  );
 
   const activeIdRef = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -480,6 +512,8 @@ export function MessagesPage() {
 
   const selectConversation = useCallback(
     (conversationId: string) => {
+      const target = conversations.find((item) => item.id === conversationId);
+      if (target) setScope(target.isBusinessOwner ? "business" : "personal");
       cancelRecording();
       activeIdRef.current = conversationId;
       setActiveId(conversationId);
@@ -487,10 +521,13 @@ export function MessagesPage() {
       setViewerMessageId(null);
       window.history.replaceState(null, "", `/messages?c=${conversationId}`);
     },
-    [cancelRecording],
+    [cancelRecording, conversations],
   );
 
   const leaveConversation = useCallback(() => {
+    if (activeConversation) {
+      setScope(activeConversation.isBusinessOwner ? "business" : "personal");
+    }
     cancelRecording();
     activeIdRef.current = null;
     setActiveId(null);
@@ -498,10 +535,11 @@ export function MessagesPage() {
     setViewerMessageId(null);
     window.history.replaceState(null, "", "/messages");
     void revalidateInbox();
-  }, [cancelRecording, revalidateInbox]);
+  }, [activeConversation, cancelRecording, revalidateInbox]);
 
   const handleStarted = useCallback(
     (conversationId: string) => {
+      setScope("personal");
       selectConversation(conversationId);
       void revalidateInbox();
     },
@@ -573,8 +611,8 @@ export function MessagesPage() {
 
   const filteredConversations = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return conversations;
-    return conversations.filter((conversation) => {
+    if (!needle) return scopedConversations;
+    return scopedConversations.filter((conversation) => {
       const title = conversationTitle(conversation).toLowerCase();
       const preview = messagePreview(
         conversation.lastMessage?.content ?? "",
@@ -586,7 +624,7 @@ export function MessagesPage() {
         phoneMatchesQuery(conversation.business?.phone, query)
       );
     });
-  }, [conversations, query]);
+  }, [scopedConversations, query]);
 
   const mediaMessages = useMemo<MediaViewerItem[]>(
     () =>
@@ -611,20 +649,25 @@ export function MessagesPage() {
     [messages],
   );
 
-  const activeConversation = conversations.find((item) => item.id === activeId) ?? null;
   const threadTitle = threadInfo
     ? conversationTitle(threadInfo)
     : activeConversation
       ? conversationTitle(activeConversation)
       : "Discussion";
   const threadBusiness = threadInfo?.business ?? activeConversation?.business ?? null;
-  const threadSubtitle = threadBusiness
-    ? `${formatCategory(threadBusiness.category)} · Commerce`
-    : threadInfo?.other
-      ? "Particulier"
-      : activeConversation?.other
+  const threadIsBusinessOwner =
+    threadInfo?.isBusinessOwner ?? activeConversation?.isBusinessOwner ?? false;
+  const threadSubtitle = threadIsBusinessOwner
+    ? threadBusiness
+      ? `Client · ${threadBusiness.name}`
+      : "Client"
+    : threadBusiness
+      ? `${formatCategory(threadBusiness.category)} · Commerce`
+      : threadInfo?.other
         ? "Particulier"
-        : "";
+        : activeConversation?.other
+          ? "Particulier"
+          : "";
 
   return (
     <div className="flex h-full min-h-0">
@@ -645,20 +688,79 @@ export function MessagesPage() {
                 Discussions
               </h1>
             </div>
-            <Button size="sm" onClick={() => setNewOpen(true)}>
-              <Plus />
-              <span className="hidden sm:inline">Nouveau</span>
-              <span className="sr-only sm:hidden">Nouvelle discussion</span>
-            </Button>
+            {scope === "personal" && (
+              <Button size="sm" onClick={() => setNewOpen(true)}>
+                <Plus />
+                <span className="hidden sm:inline">Nouveau</span>
+                <span className="sr-only sm:hidden">Nouvelle discussion</span>
+              </Button>
+            )}
+          </div>
+          <div
+            className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+            aria-label="Séparer les messages personnels et de la boutique"
+          >
+            <button
+              type="button"
+              aria-pressed={scope === "personal"}
+              onClick={() => {
+                setScope("personal");
+                setNewOpen(false);
+              }}
+              className={cn(
+                "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                scope === "personal"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <UserRound className="size-3.5" />
+              Personnel
+              {personalUnread > 0 && (
+                <span className="flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
+                  {personalUnread > 99 ? "99+" : personalUnread}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              aria-pressed={scope === "business"}
+              onClick={() => {
+                setScope("business");
+                setNewOpen(false);
+              }}
+              className={cn(
+                "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                scope === "business"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Store className="size-3.5" />
+              Boutique
+              {businessUnread > 0 && (
+                <span className="flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
+                  {businessUnread > 99 ? "99+" : businessUnread}
+                </span>
+              )}
+            </button>
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher ou saisir un numéro…"
+              placeholder={
+                scope === "business"
+                  ? "Rechercher un client ou un numéro…"
+                  : "Rechercher ou saisir un numéro…"
+              }
               className="pl-9"
-              aria-label="Rechercher une discussion par nom ou numéro de téléphone"
+              aria-label={
+                scope === "business"
+                  ? "Rechercher une discussion boutique par client ou numéro de téléphone"
+                  : "Rechercher une discussion par nom ou numéro de téléphone"
+              }
             />
           </div>
         </div>
@@ -688,17 +790,21 @@ export function MessagesPage() {
               </span>
               <div>
                 <p className="text-sm font-medium">
-                  {conversations.length === 0
-                    ? "Aucune discussion"
+                  {scopedConversations.length === 0
+                    ? scope === "business"
+                      ? "Aucune discussion boutique"
+                      : "Aucune discussion"
                     : "Aucun résultat"}
                 </p>
-                <p className="mt-1 max-w-[220px] text-xs leading-5 text-muted-foreground">
-                  {conversations.length === 0
-                    ? "Contactez un commerce depuis la carte ou démarrez une discussion ici."
+                <p className="mt-1 max-w-[230px] text-xs leading-5 text-muted-foreground">
+                  {scopedConversations.length === 0
+                    ? scope === "business"
+                      ? "Les messages envoyés par vos clients apparaîtront ici, séparés de vos messages personnels."
+                      : "Contactez un commerce depuis la carte ou démarrez une discussion ici."
                     : "Essayez un autre mot-clé."}
                 </p>
               </div>
-              {conversations.length === 0 && (
+              {scope === "personal" && scopedConversations.length === 0 && (
                 <Button size="sm" variant="outline" onClick={() => setNewOpen(true)}>
                   <Plus />
                   Démarrer une discussion
@@ -711,9 +817,13 @@ export function MessagesPage() {
                 const active = conversation.id === activeId;
                 const title = conversationTitle(conversation);
                 const last = conversation.lastMessage;
-                const preview = last
+                const previewBody = last
                   ? `${last.senderId === user?.id ? "Vous : " : ""}${messagePreview(last.content, last.kind)}`
                   : "Aucun message pour l'instant";
+                const preview =
+                  conversation.isBusinessOwner && conversation.business
+                    ? `${conversation.business.name} · ${previewBody}`
+                    : previewBody;
                 return (
                   <li key={conversation.id}>
                     <button
@@ -829,8 +939,12 @@ export function MessagesPage() {
               </div>
               {threadBusiness && (
                 <Badge variant="secondary" className="hidden shrink-0 rounded-full sm:inline-flex">
-                  <Store className="size-3" />
-                  Commerce
+                  {threadIsBusinessOwner ? (
+                    <UserRound className="size-3" />
+                  ) : (
+                    <Store className="size-3" />
+                  )}
+                  {threadIsBusinessOwner ? "Client" : "Commerce"}
                 </Badge>
               )}
             </header>
