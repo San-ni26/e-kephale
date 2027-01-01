@@ -64,6 +64,23 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Titre contextuel affiché dans l'unique barre supérieure de l'application. */
+function getPageTitle(pathname: string): string {
+  if (pathname === "/") return "Accueil";
+  if (pathname === "/carte") return "Carte";
+  if (pathname === "/panier") return "Mon panier";
+  if (pathname === "/commandes") return "Mes commandes";
+  if (pathname === "/messages") return "Messages";
+  if (pathname === "/profil") return "Mon profil";
+  if (pathname === "/parametres") return "Paramètres";
+  if (pathname === "/livraison") return "Livraisons";
+  if (pathname === "/commerce") return "Commerces";
+  if (pathname.startsWith("/commerce/")) return "Tableau de bord";
+  if (pathname.startsWith("/boutiques/")) return "Boutique";
+  if (pathname.startsWith("/produits/")) return "Produit";
+  return "e-Kephale";
+}
+
 function AuthLoading() {
   return (
     <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background">
@@ -171,13 +188,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         {!immersive && (
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-            <Link href="/" className="flex items-center gap-2 focus:outline-none">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-                eK
-              </span>
-              <span className="text-lg font-semibold">e-Kephale</span>
-            </Link>
+          <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
+              {getPageTitle(pathname)}
+            </h1>
             <NotificationBell />
           </header>
         )}
