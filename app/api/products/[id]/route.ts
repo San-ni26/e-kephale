@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
@@ -23,7 +24,7 @@ interface RouteParams {
 }
 
 /** GET /api/products/[id] — fiche produit pour la page de commande. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -54,44 +55,40 @@ export async function GET(_request: Request, { params }: RouteParams) {
     );
   }
 
-  return NextResponse.json(
-    {
-      product: {
-        id: product.id,
-        businessId: product.businessId,
-        name: product.name,
-        description: product.description,
-        category: product.category,
-        price: product.price,
-        isAvailable: product.isAvailable,
-        imageUrls: productImageUrls(product),
-        createdAt: product.createdAt.toISOString(),
-        updatedAt: product.updatedAt.toISOString(),
-        business: {
-          id: business.id,
-          name: business.name,
-          category: business.category,
-          description: business.description,
-          address: business.address,
-          city: business.city,
-          phone: business.phone,
-          latitude: business.latitude,
-          longitude: business.longitude,
-          rating: business.rating,
-          ownerId: business.ownerId,
-          canChat: Boolean(business.ownerId && business.ownerId !== auth.user.id),
-          isActive: business.isActive,
-          deliveryBilling: business.deliveryBilling,
-          deliveryBaseFee: business.deliveryBaseFee,
-          deliveryFeePerKm: business.deliveryFeePerKm,
-        },
+  return jsonWithEtag(request, {
+    product: {
+      id: product.id,
+      businessId: product.businessId,
+      name: product.name,
+      description: product.description,
+      category: product.category,
+      price: product.price,
+      isAvailable: product.isAvailable,
+      imageUrls: productImageUrls(product),
+      createdAt: product.createdAt.toISOString(),
+      updatedAt: product.updatedAt.toISOString(),
+      business: {
+        id: business.id,
+        name: business.name,
+        category: business.category,
+        description: business.description,
+        address: business.address,
+        city: business.city,
+        phone: business.phone,
+        latitude: business.latitude,
+        longitude: business.longitude,
+        rating: business.rating,
+        ownerId: business.ownerId,
+        canChat: Boolean(business.ownerId && business.ownerId !== auth.user.id),
+        isActive: business.isActive,
+        deliveryBilling: business.deliveryBilling,
+        deliveryBaseFee: business.deliveryBaseFee,
+        deliveryFeePerKm: business.deliveryFeePerKm,
       },
-      isOwner,
-      canOrder:
-        product.isAvailable && business.isActive && !isOwner,
     },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+    isOwner,
+    canOrder: product.isAvailable && business.isActive && !isOwner,
+  });
 }
 
 /** PATCH /api/products/[id] — modifier un produit (propriétaire de la boutique). */

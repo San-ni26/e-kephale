@@ -69,6 +69,8 @@ export function BusinessCard({
             <img
               src={business.profileImageUrl}
               alt=""
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           </span>

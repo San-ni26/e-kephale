@@ -18,6 +18,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { checkAuth, writeCachedAuthUser } from "@/lib/auth-cache";
+import type { AuthUser } from "@/lib/types";
 import { firstIssueMessage, registerSchema } from "@/lib/validation";
 
 type FieldName = "name" | "email" | "phone" | "password" | "confirmPassword";
@@ -39,11 +41,9 @@ export function RegisterForm() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((response) => {
-        if (!cancelled && response.ok) router.replace("/");
-      })
-      .catch(() => undefined);
+    void checkAuth().then((result) => {
+      if (!cancelled && result.status === "authenticated") router.replace("/");
+    });
     return () => {
       cancelled = true;
     };
@@ -81,13 +81,14 @@ export function RegisterForm() {
         body: JSON.stringify(parsed.data),
       });
       const data = (await response.json().catch(() => null)) as
-        | { error?: string }
+        | { user?: AuthUser; error?: string }
         | null;
 
       if (!response.ok) {
         setFormError(data?.error ?? "Inscription impossible. Réessayez.");
         return;
       }
+      if (data?.user) writeCachedAuthUser(data.user);
 
       router.replace("/");
       router.refresh();

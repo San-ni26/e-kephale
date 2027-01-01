@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import { businessImageUrls } from "@/lib/business-images";
@@ -29,7 +30,7 @@ interface RouteParams {
 }
 
 /** GET /api/commerce/businesses/[id] — tableau de bord complet d'un commerce. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -69,31 +70,28 @@ export async function GET(_request: Request, { params }: RouteParams) {
     getDelivererContext(auth.user.id),
   ]);
 
-  return NextResponse.json(
-    {
-      business: {
-        id: business.id,
-        name: business.name,
-        category: business.category,
-        description: business.description,
-        address: business.address,
-        city: business.city,
-        phone: business.phone,
-        latitude: business.latitude,
-        longitude: business.longitude,
-        rating: business.rating,
-        isActive: business.isActive,
-        deliveryBilling: business.deliveryBilling,
-        deliveryBaseFee: business.deliveryBaseFee,
-        deliveryFeePerKm: business.deliveryFeePerKm,
-        ...businessImageUrls(business),
-      },
-      products: products.map(toProductView),
-      deliverers: deliverers.map(toDelivererEntry),
-      orders: orders.map((order) => toOrderView(order, ctx)),
+  return jsonWithEtag(request, {
+    business: {
+      id: business.id,
+      name: business.name,
+      category: business.category,
+      description: business.description,
+      address: business.address,
+      city: business.city,
+      phone: business.phone,
+      latitude: business.latitude,
+      longitude: business.longitude,
+      rating: business.rating,
+      isActive: business.isActive,
+      deliveryBilling: business.deliveryBilling,
+      deliveryBaseFee: business.deliveryBaseFee,
+      deliveryFeePerKm: business.deliveryFeePerKm,
+      ...businessImageUrls(business),
     },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+    products: products.map(toProductView),
+    deliverers: deliverers.map(toDelivererEntry),
+    orders: orders.map((order) => toOrderView(order, ctx)),
+  });
 }
 
 /** PATCH /api/commerce/businesses/[id] — met à jour la boutique et sa facturation livraison. */

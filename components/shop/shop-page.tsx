@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,6 +24,7 @@ import { formatCategory } from "@/components/map/business-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useRealtime } from "@/hooks/use-realtime";
 import { MAX_BUSINESS_IMAGE_BYTES } from "@/lib/business-images";
 import { formatFcfa } from "@/lib/geo";
@@ -55,48 +56,29 @@ function shopInitials(name: string): string {
 export function ShopPage({ businessId }: { businessId: string }) {
   const id = businessId;
   const router = useRouter();
-  const [business, setBusiness] = useState<ShopResponse["business"] | null>(
-    null,
+  const shopQuery = useCachedQuery<ShopResponse>(
+    `business:${id}`,
+    `/api/businesses/${id}`,
+    {
+      staleMs: 60_000,
+      fallbackError:
+        "Impossible de charger la boutique. Vérifiez votre connexion.",
+    },
   );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const business = shopQuery.data?.business ?? null;
+  const loading = shopQuery.loading;
+  const error = shopQuery.error;
   const [chatLoading, setChatLoading] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<
     "profile" | "cover" | null
   >(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const profileInputRef = useRef<HTMLInputElement>(null);
+  const { revalidate } = shopQuery;
 
-  useRealtime(() => setReloadKey((value) => value + 1));
-
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    fetch(`/api/businesses/${id}`, { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | ShopResponse
-          | null;
-        if (cancelled) return;
-        if (!response.ok || !data?.business) {
-          setError(data?.error ?? "Commerce introuvable.");
-          return;
-        }
-        setBusiness(data.business);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Impossible de charger la boutique. Vérifiez votre connexion.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, reloadKey]);
+  useRealtime(() => {
+    void revalidate();
+  });
 
   async function handleChat() {
     if (!business) return;
@@ -123,9 +105,10 @@ export function ShopPage({ businessId }: { businessId: string }) {
   }
 
   function applyImages(images: BusinessImageView) {
-    setBusiness((current) =>
-      current ? { ...current, ...images } : current,
-    );
+    shopQuery.mutate((current) => ({
+      ...current,
+      business: { ...current.business, ...images },
+    }));
   }
 
   async function handleImageSelected(
@@ -218,11 +201,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => {
-              setError(null);
-              setLoading(true);
-              setReloadKey((value) => value + 1);
-            }}
+            onClick={() => void shopQuery.refresh()}
           >
             <RefreshCw />
             Réessayer
@@ -276,6 +255,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
               <img
                 src={business.coverImageUrl}
                 alt={`Bannière de ${business.name}`}
+                decoding="async"
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -356,6 +336,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
                     <img
                       src={business.profileImageUrl}
                       alt={`Photo de profil de ${business.name}`}
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -560,6 +541,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
                             src={product.imageUrls[0]}
                             alt={product.name}
                             loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                           />
                         </div>

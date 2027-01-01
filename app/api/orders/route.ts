@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import { generateUniqueOrderReference } from "@/lib/commerce-codes";
@@ -27,7 +28,7 @@ import {
 } from "@/lib/validation";
 
 /** GET /api/orders — commandes passées par l'utilisateur (client). */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -48,10 +49,9 @@ export async function GET() {
     getDelivererContext(auth.user.id),
   ]);
 
-  return NextResponse.json(
-    { orders: orders.map((order) => toOrderView(order, ctx)) },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, {
+    orders: orders.map((order) => toOrderView(order, ctx)),
+  });
 }
 
 /**

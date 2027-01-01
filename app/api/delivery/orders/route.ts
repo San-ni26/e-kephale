@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import {
   getDelivererContext,
@@ -16,7 +17,7 @@ import { getPrisma } from "@/lib/prisma";
  *    sans boutique associée voit toutes les commandes en attente de la plateforme.
  *  - `mine` : commandes qui lui sont assignées (en cours et historique).
  */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -66,12 +67,9 @@ export async function GET() {
     getDeliveryProfileView(auth.user.id),
   ]);
 
-  return NextResponse.json(
-    {
-      deliverer: delivererView,
-      available: available.map((order) => toOrderView(order, ctx)),
-      mine: mine.map((order) => toOrderView(order, ctx)),
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, {
+    deliverer: delivererView,
+    available: available.map((order) => toOrderView(order, ctx)),
+    mine: mine.map((order) => toOrderView(order, ctx)),
+  });
 }

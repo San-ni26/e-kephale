@@ -1,11 +1,12 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { businessImageUrls } from "@/lib/business-images";
 import { getPrisma } from "@/lib/prisma";
 
 /** GET /api/businesses — active shops displayed on the map. */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -39,28 +40,25 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json(
-    {
-      businesses: businesses.map((business) => ({
-        id: business.id,
-        name: business.name,
-        category: business.category,
-        description: business.description,
-        address: business.address,
-        city: business.city,
-        phone: business.phone,
-        latitude: business.latitude,
-        longitude: business.longitude,
-        rating: business.rating,
-        ownerId: business.ownerId,
-        isActive: business.isActive,
-        deliveryBilling: business.deliveryBilling,
-        deliveryBaseFee: business.deliveryBaseFee,
-        deliveryFeePerKm: business.deliveryFeePerKm,
-        ...businessImageUrls(business),
-        canChat: Boolean(business.ownerId && business.ownerId !== auth.user.id),
-      })),
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, {
+    businesses: businesses.map((business) => ({
+      id: business.id,
+      name: business.name,
+      category: business.category,
+      description: business.description,
+      address: business.address,
+      city: business.city,
+      phone: business.phone,
+      latitude: business.latitude,
+      longitude: business.longitude,
+      rating: business.rating,
+      ownerId: business.ownerId,
+      isActive: business.isActive,
+      deliveryBilling: business.deliveryBilling,
+      deliveryBaseFee: business.deliveryBaseFee,
+      deliveryFeePerKm: business.deliveryFeePerKm,
+      ...businessImageUrls(business),
+      canChat: Boolean(business.ownerId && business.ownerId !== auth.user.id),
+    })),
+  });
 }

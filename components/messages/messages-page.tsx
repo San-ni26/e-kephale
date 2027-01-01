@@ -42,6 +42,7 @@ import {
 } from "@/components/messages/media-viewer";
 import { VoiceNotePlayer } from "@/components/messages/voice-note-player";
 import { Input } from "@/components/ui/input";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useRealtime } from "@/hooks/use-realtime";
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
 import { getInitials, formatMessageTime, formatShortDate } from "@/lib/format";
@@ -104,50 +105,31 @@ function NewConversationDialog({
   onOpenChange: (open: boolean) => void;
   onStarted: (conversationId: string) => void;
 }) {
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const businessesQuery = useCachedQuery<{ businesses: Business[] }>(
+    `businesses:${user?.id ?? "anonymous"}`,
+    open ? "/api/businesses" : null,
+    {
+      enabled: open,
+      staleMs: 120_000,
+      fallbackError: "Impossible de charger les commerces.",
+    },
+  );
+  const businesses = businessesQuery.data?.businesses ?? [];
+  const loading = businessesQuery.loading;
+  const [startError, setStartError] = useState<string | null>(null);
+  const error = startError ?? businessesQuery.error;
   const [query, setQuery] = useState("");
   const [startingId, setStartingId] = useState<string | null>(null);
 
   function handleOpenChange(next: boolean) {
     if (!next) {
-      setBusinesses([]);
-      setLoading(true);
-      setError(null);
+      setStartError(null);
       setQuery("");
       setStartingId(null);
     }
     onOpenChange(next);
   }
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-
-    fetch("/api/businesses", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { businesses?: Business[]; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!response.ok) {
-          setError(data?.error ?? "Impossible de charger les commerces.");
-          return;
-        }
-        setBusinesses(data?.businesses ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Impossible de charger les commerces.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
 
   const contactable = businesses.filter((business) => business.canChat);
   const filtered = useMemo(() => {
@@ -165,7 +147,7 @@ function NewConversationDialog({
   async function handleStart(business: Business) {
     if (startingId) return;
     setStartingId(business.id);
-    setError(null);
+    setStartError(null);
     try {
       const response = await fetch("/api/conversations", {
         method: "POST",
@@ -176,13 +158,13 @@ function NewConversationDialog({
         | { conversation?: { id: string }; error?: string }
         | null;
       if (!response.ok || !data?.conversation) {
-        setError(data?.error ?? "Impossible de démarrer la discussion.");
+        setStartError(data?.error ?? "Impossible de démarrer la discussion.");
         return;
       }
       handleOpenChange(false);
       onStarted(data.conversation.id);
     } catch {
-      setError("Impossible de démarrer la discussion.");
+      setStartError("Impossible de démarrer la discussion.");
     } finally {
       setStartingId(null);
     }
@@ -272,16 +254,53 @@ function NewConversationDialog({
   );
 }
 
+interface InboxPayload {
+  conversations: ConversationSummary[];
+}
+
+interface ThreadPayload {
+  conversation: ConversationThreadInfo;
+  messages: ChatMessage[];
+}
+
 export function MessagesPage() {
   const { user } = useAuth();
-  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [inboxLoading, setInboxLoading] = useState(true);
-  const [inboxError, setInboxError] = useState<string | null>(null);
+  const userId = user?.id ?? "anonymous";
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [threadInfo, setThreadInfo] = useState<ConversationThreadInfo | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [threadLoading, setThreadLoading] = useState(false);
-  const [threadError, setThreadError] = useState<string | null>(null);
+  const inboxQuery = useCachedQuery<InboxPayload>(
+    `conversations:${userId}`,
+    "/api/conversations",
+    {
+      staleMs: 15_000,
+      fallbackError: "Impossible de charger les discussions.",
+    },
+  );
+  const threadQuery = useCachedQuery<ThreadPayload>(
+    `conversation:${activeId ?? "none"}`,
+    activeId ? `/api/conversations/${activeId}/messages` : null,
+    {
+      enabled: Boolean(activeId),
+      staleMs: 5_000,
+      fallbackError: "Impossible de charger les messages.",
+    },
+  );
+  const conversations = useMemo(
+    () => inboxQuery.data?.conversations ?? [],
+    [inboxQuery.data],
+  );
+  const inboxLoading = inboxQuery.loading;
+  const inboxError = inboxQuery.error;
+  const threadInfo = threadQuery.data?.conversation ?? null;
+  const messages = useMemo(
+    () => threadQuery.data?.messages ?? [],
+    [threadQuery.data],
+  );
+  const threadLoading = threadQuery.loading;
+  const threadError = threadQuery.error;
+  const mutateInbox = inboxQuery.mutate;
+  const mutateThread = threadQuery.mutate;
+  const { revalidate: revalidateInbox } = inboxQuery;
+  const { revalidate: revalidateThread } = threadQuery;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -296,14 +315,17 @@ export function MessagesPage() {
 
   function registerSentMessage(conversationId: string, sent: ChatMessage) {
     if (activeIdRef.current === conversationId) {
-      setMessages((current) =>
-        current.some((message) => message.id === sent.id)
-          ? current
-          : [...current, sent],
-      );
+      mutateThread((current) => ({
+        ...current,
+        messages: current.messages.some((message) => message.id === sent.id)
+          ? current.messages
+          : [...current.messages, sent],
+      }));
     }
-    setConversations((current) => {
-      const target = current.find((item) => item.id === conversationId);
+    mutateInbox((current) => {
+      const target = current.conversations.find(
+        (item) => item.id === conversationId,
+      );
       if (!target) return current;
       const updated: ConversationSummary = {
         ...target,
@@ -317,7 +339,13 @@ export function MessagesPage() {
         unreadCount: 0,
         updatedAt: sent.createdAt,
       };
-      return [updated, ...current.filter((item) => item.id !== conversationId)];
+      return {
+        ...current,
+        conversations: [
+          updated,
+          ...current.conversations.filter((item) => item.id !== conversationId),
+        ],
+      };
     });
   }
 
@@ -381,107 +409,23 @@ export function MessagesPage() {
     }).catch(() => undefined);
   }, []);
 
-  const loadInbox = useCallback(
-    async (silent: boolean) => {
-      if (!silent) {
-        setInboxLoading(true);
-        setInboxError(null);
-      }
-      try {
-        const response = await fetch("/api/conversations", {
-          cache: "no-store",
-        });
-        const data = (await response.json().catch(() => null)) as
-          | { conversations?: ConversationSummary[]; error?: string }
-          | null;
-        if (!response.ok) {
-          if (!silent && response.status !== 401) {
-            setInboxError(data?.error ?? "Impossible de charger les discussions.");
-          }
-          return;
-        }
-        setConversations(data?.conversations ?? []);
-      } catch {
-        if (!silent) {
-          setInboxError("Impossible de charger les discussions.");
-        }
-      } finally {
-        if (!silent) setInboxLoading(false);
-      }
-    },
-    [],
-  );
-
-  const loadThread = useCallback(
-    async (conversationId: string, silent: boolean) => {
-      if (!silent) {
-        setThreadLoading(true);
-        setThreadError(null);
-      }
-      try {
-        const response = await fetch(
-          `/api/conversations/${conversationId}/messages`,
-          { cache: "no-store" },
-        );
-        const data = (await response.json().catch(() => null)) as
-          | {
-              conversation?: ConversationThreadInfo;
-              messages?: ChatMessage[];
-              error?: string;
-            }
-          | null;
-        // Ignore stale responses if the user switched conversation meanwhile.
-        if (activeIdRef.current !== conversationId) return;
-
-        if (!response.ok) {
-          if (!silent) {
-            setThreadError(data?.error ?? "Discussion introuvable.");
-            setMessages([]);
-            setThreadInfo(null);
-          }
-          return;
-        }
-        setThreadInfo(data?.conversation ?? null);
-        setMessages(data?.messages ?? []);
-        setThreadError(null);
-        void markRead(conversationId);
-        setConversations((current) =>
-          current.map((item) =>
-            item.id === conversationId ? { ...item, unreadCount: 0 } : item,
-          ),
-        );
-      } catch {
-        if (!silent && activeIdRef.current === conversationId) {
-          setThreadError("Impossible de charger les messages.");
-        }
-      } finally {
-        if (!silent && activeIdRef.current === conversationId) {
-          setThreadLoading(false);
-        }
-      }
-    },
-    [markRead],
-  );
-
   // Temps réel : recharge silencieuse de la boîte de réception et du fil ouvert.
   useRealtime(() => {
-    void loadInbox(true);
-    const openId = activeIdRef.current;
-    if (openId) void loadThread(openId, true);
+    void revalidateInbox();
+    if (activeIdRef.current) void revalidateThread();
   });
 
-  // Initial load: inbox + optional ?c= conversation id.
+  // Optional ?c= conversation id at mount.
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrap() {
-      await loadInbox(false);
+      await Promise.resolve();
       if (cancelled) return;
       const requested = new URLSearchParams(window.location.search).get("c");
       if (requested) {
         activeIdRef.current = requested;
         setActiveId(requested);
-        void loadThread(requested, false);
       }
     }
 
@@ -489,26 +433,43 @@ export function MessagesPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadInbox, loadThread]);
+  }, []);
+
+  // Marque le fil ouvert comme lu dès que ses données sont disponibles.
+  useEffect(() => {
+    if (!activeId || !threadQuery.data) return;
+    void markRead(activeId);
+    mutateInbox((current) => {
+      const hasUnread = current.conversations.some(
+        (item) => item.id === activeId && item.unreadCount > 0,
+      );
+      if (!hasUnread) return current;
+      return {
+        ...current,
+        conversations: current.conversations.map((item) =>
+          item.id === activeId ? { ...item, unreadCount: 0 } : item,
+        ),
+      };
+    });
+  }, [activeId, threadQuery.data, markRead, mutateInbox]);
 
   // Repli par polling si le flux SSE est indisponible : boîte toutes les 30 s.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void loadInbox(true);
+      if (document.visibilityState === "visible") void revalidateInbox();
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [loadInbox]);
+  }, [revalidateInbox]);
 
   // Repli par polling du fil ouvert toutes les 15 s.
   useEffect(() => {
     if (!activeId) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      const id = activeIdRef.current;
-      if (id) void loadThread(id, true);
+      if (activeIdRef.current) void revalidateThread();
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [activeId, loadThread]);
+  }, [activeId, revalidateThread]);
 
   // Keep the latest message in view.
   useEffect(() => {
@@ -522,36 +483,29 @@ export function MessagesPage() {
       cancelRecording();
       activeIdRef.current = conversationId;
       setActiveId(conversationId);
-      setThreadInfo(null);
-      setMessages([]);
       setDraft("");
-      setThreadError(null);
       setViewerMessageId(null);
       window.history.replaceState(null, "", `/messages?c=${conversationId}`);
-      void loadThread(conversationId, false);
     },
-    [cancelRecording, loadThread],
+    [cancelRecording],
   );
 
   const leaveConversation = useCallback(() => {
     cancelRecording();
     activeIdRef.current = null;
     setActiveId(null);
-    setThreadInfo(null);
-    setMessages([]);
     setDraft("");
-    setThreadError(null);
     setViewerMessageId(null);
     window.history.replaceState(null, "", "/messages");
-    void loadInbox(true);
-  }, [cancelRecording, loadInbox]);
+    void revalidateInbox();
+  }, [cancelRecording, revalidateInbox]);
 
   const handleStarted = useCallback(
     (conversationId: string) => {
       selectConversation(conversationId);
-      void loadInbox(true);
+      void revalidateInbox();
     },
-    [loadInbox, selectConversation],
+    [revalidateInbox, selectConversation],
   );
 
   async function handleSend(event?: FormEvent<HTMLFormElement>) {
@@ -721,7 +675,7 @@ export function MessagesPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => void loadInbox(false)}
+                onClick={() => void inboxQuery.refresh()}
               >
                 <RefreshCw />
                 Réessayer
@@ -948,6 +902,7 @@ export function MessagesPage() {
                                 src={message.mediaUrl}
                                 alt="Photo envoyée"
                                 loading="lazy"
+                                decoding="async"
                                 className="max-h-80 w-auto max-w-full rounded-xl object-cover"
                               />
                               <span

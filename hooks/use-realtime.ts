@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 /**
  * S'abonne au flux SSE `/api/realtime` (signaux d'invalidation ciblés).
  * Les événements sont regroupés sur 300 ms pour éviter les rechargements en
- * rafale ; les pages conservent un polling espacé en repli si le flux tombe.
+ * rafale. Si Redis est indisponible, le serveur répond `unavailable` et le
+ * client espace ses tentatives (60 s). Le flux est fermé quand l'onglet passe
+ * en arrière-plan pour économiser batterie et données, puis rouvert au retour.
  */
 export function useRealtime(onEvent: () => void): void {
   const callbackRef = useRef(onEvent);
@@ -23,6 +25,7 @@ export function useRealtime(onEvent: () => void): void {
     let reconnectTimer: number | null = null;
     let debounceTimer: number | null = null;
     let disposed = false;
+    let retryDelay = 60_000;
 
     const trigger = () => {
       if (disposed) return;
@@ -33,14 +36,34 @@ export function useRealtime(onEvent: () => void): void {
       }, 300);
     };
 
+    const scheduleReconnect = (delay: number) => {
+      if (disposed || reconnectTimer !== null) return;
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, delay);
+    };
+
+    const disconnect = () => {
+      source?.close();
+      source = null;
+    };
+
     const connect = () => {
-      if (disposed) return;
+      if (disposed || source || document.visibilityState === "hidden") return;
       source = new EventSource("/api/realtime");
 
       source.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data) as { type?: string };
-          if (payload.type === "connected" || payload.type === "unavailable") {
+          if (payload.type === "unavailable") {
+            // Flux indisponible côté serveur : inutile de se réabonner tout de suite.
+            disconnect();
+            scheduleReconnect(retryDelay);
+            return;
+          }
+          if (payload.type === "connected") {
+            retryDelay = 60_000;
             return;
           }
         } catch {
@@ -50,20 +73,21 @@ export function useRealtime(onEvent: () => void): void {
       };
 
       source.onerror = () => {
-        if (!source || source.readyState !== EventSource.CLOSED) return;
-        source.close();
-        source = null;
-        if (!disposed && reconnectTimer === null) {
-          reconnectTimer = window.setTimeout(() => {
-            reconnectTimer = null;
-            connect();
-          }, 15_000);
-        }
+        if (!source) return;
+        if (source.readyState !== EventSource.CLOSED) return;
+        disconnect();
+        scheduleReconnect(15_000);
       };
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState === "visible") trigger();
+      if (document.visibilityState === "visible") {
+        retryDelay = 60_000;
+        connect();
+        trigger();
+      } else {
+        disconnect();
+      }
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
@@ -74,7 +98,7 @@ export function useRealtime(onEvent: () => void): void {
       document.removeEventListener("visibilitychange", handleVisibility);
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
-      source?.close();
+      disconnect();
     };
   }, []);
 }

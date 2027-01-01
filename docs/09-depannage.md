@@ -84,9 +84,9 @@ docker compose down -v   # DESTRUCTIF
 
 Le mot de passe de `REDIS_PASSWORD` doit être identique côté service Redis et côté application. Le client lit `REDIS_PASSWORD`.
 
-### Redis indisponible / rate limiting fail-open
+### Redis indisponible / repli rate limiting mémoire
 
-Message typique : `[rate-limit] Redis unavailable, failing open: Reached the max retries per request limit (which is 3)`. Le rate limiter laisse passer les requêtes et journalise une erreur si Redis est inaccessible (comportement voulu pour ne pas bloquer l'application), mais les inscriptions/connexions échouent ensuite si PostgreSQL est lui aussi injoignable (`ECONNREFUSED`). Vérifiez que Redis est démarré avec l'override dev et que le port répond :
+Le client Redis (`lib/redis.ts`) n'accumule plus les commandes hors ligne (`enableOfflineQueue: false`, timeout de connexion 2 s, backoff plafonné à 30 s) : quand Redis est absent, les commandes échouent immédiatement au lieu de retarder les requêtes (connexion, SSE, cache d'itinéraire). Le rate limiter bascule aussitôt sur un compteur **mémoire local** (`lib/rate-limit.ts`) : les tentatives de connexion restent limitées par instance et les réponses ne subissent plus plusieurs secondes de latence. Le flux `/api/realtime` répond `unavailable` sans attendre, `/api/health` signale `redis: false` rapidement et le client espace ses tentatives SSE (60 s). Vérifiez que Redis est démarré avec l'override dev et que le port répond :
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml ps redis
@@ -95,6 +95,10 @@ curl -s http://localhost:3000/api/health
 ```
 
 Le client Redis se reconnecte automatiquement dès que le service redevient joignable ; `REDIS_PASSWORD` doit correspondre à celui du service.
+
+### Redis absent en production (Render)
+
+Sur Render, créez une instance **Render Key Value** et renseignez son URL dans `REDIS_URL` (TLS si fourni). Sans `REDIS_URL`, `/api/health` reste `degraded` (`redis: false`) et le temps réel SSE répond `unavailable` (repli polling) ; l'application reste utilisable et réactive grâce à l'échec immédiat et au rate limiting mémoire.
 
 ## S3 / MinIO
 
@@ -126,6 +130,14 @@ Avec `cacheComponents`, les valeurs non déterministes (`new Date()`, `Math.rand
 ### Une route API s'exécute pendant le build
 
 Avec `cacheComponents`, les routes `GET` peuvent être prérendues. Ajoutez `await connection()` (depuis `next/server`) au début du handler si la route doit s'exécuter à chaque requête (comme `/api/health`).
+
+### Un écran réaffiche « Chargement… » au retour alors que des données étaient déjà chargées
+
+Vérifiez que l'écran utilise `useCachedQuery` (ou `readCache`/`revalidateCache` de `lib/client-cache.ts`) avec une clé stable (`feed:<userId>`, `profile:<userId>`, `businesses:<userId>`, `conversation:<id>`…). Le cache est en mémoire d'onglet : il est normal qu'un **rechargement complet** de la page reparte d'un premier chargement. Ouvrez l'onglet Réseau pour confirmer qu'une revalidation renvoie bien `304 Not Modified` et qu'aucun spinner n'est affiché quand le cache est encore frais (`staleMs`). Après une mutation locale, l'ETag est invalidé et la revalidation suivante répond `200` (comportement attendu).
+
+### La vidéo du fil continue alors que j'ai quitté l'accueil
+
+`ReelSlide` met la vidéo en pause dans les nettoyages d'effets (changement de reel actif, masquage par React Activity, visibilité de l'onglet) et `AppShell` met en pause tous les `<video>` dès que le chemin n'est plus `/`. Vérifiez qu'aucun autre composant n'utilise une balise `<video>` sans cleanup, et testez avec le mode production (`npm run build && npm run start`) car le service worker et React Activity peuvent différer du mode développement.
 
 ### Le service worker ne s'enregistre pas en développement
 

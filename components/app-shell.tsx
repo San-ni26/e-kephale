@@ -23,6 +23,11 @@ import {
 } from "lucide-react";
 
 import { UserAvatar } from "@/components/user-avatar";
+import {
+  checkAuth,
+  readCachedAuthUser,
+  writeCachedAuthUser,
+} from "@/lib/auth-cache";
 import { cartCount, useCart } from "@/lib/cart-store";
 import type { AuthUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -73,49 +78,61 @@ function AuthLoading() {
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  // La session de l'onglet est réutilisée immédiatement (aucun écran de
+  // chargement au rechargement), puis revalidée silencieusement via ETag.
+  const [initialUser] = useState<AuthUser | null>(() => readCachedAuthUser());
+  const [user, setUserState] = useState<AuthUser | null>(initialUser);
+  const [loading, setLoading] = useState(initialUser === null);
   const cart = useCart();
   const cartItems = cartCount(cart);
 
+  const setUser = useCallback<Dispatch<SetStateAction<AuthUser | null>>>(
+    (action) => {
+      setUserState((current) => {
+        const next =
+          typeof action === "function"
+            ? (action as (prev: AuthUser | null) => AuthUser | null)(current)
+            : action;
+        if (next !== current) writeCachedAuthUser(next);
+        return next;
+      });
+    },
+    [],
+  );
+
   const refresh = useCallback(async () => {
-    try {
-      const response = await fetch("/api/auth/me", { cache: "no-store" });
-      if (!response.ok) {
-        setUser(null);
-        return;
-      }
-      const data = (await response.json()) as { user: AuthUser };
-      setUser(data.user);
-    } catch {
-      setUser(null);
+    const result = await checkAuth();
+    if (result.status === "authenticated") {
+      setUserState(result.user);
+      return;
     }
-  }, []);
+    if (result.status === "unauthenticated") {
+      setUserState(null);
+      router.replace("/connexion");
+    }
+    // Serveur injoignable : on conserve la dernière session connue.
+  }, [router]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrap() {
-      try {
-        const response = await fetch("/api/auth/me", { cache: "no-store" });
-        if (cancelled) return;
+      const result = await checkAuth();
+      if (cancelled) return;
 
-        if (response.ok) {
-          const data = (await response.json()) as { user: AuthUser };
-          if (!cancelled) setUser(data.user);
-          return;
-        }
-
-        // Invalid or expired cookie: clear it, then send to login.
+      if (result.status === "authenticated") {
+        setUserState(result.user);
+      } else if (result.status === "unauthenticated") {
+        setUserState(null);
+        // Cookie invalide ou expiré : on le purge avant la redirection.
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-        if (!cancelled) {
-          router.replace("/connexion");
-        }
-      } catch {
         if (!cancelled) router.replace("/connexion");
-      } finally {
-        if (!cancelled) setLoading(false);
+      } else if (!result.user) {
+        router.replace("/connexion");
+      } else {
+        setUserState(result.user);
       }
+      if (!cancelled) setLoading(false);
     }
 
     void bootstrap();
@@ -124,9 +141,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [router]);
 
+  // Quitter l'accueil coupe immédiatement toute vidéo (reels) encore en cours
+  // de lecture, même si le navigateur conserve la vue en arrière-plan.
+  useEffect(() => {
+    if (pathname === "/") return;
+    document.querySelectorAll("video").forEach((video) => {
+      video.pause();
+    });
+  }, [pathname]);
+
   const value = useMemo<AuthContextValue>(
     () => ({ user, setUser, refresh }),
-    [user, refresh],
+    [user, setUser, refresh],
   );
 
   if (loading || !user) {

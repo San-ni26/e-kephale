@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
@@ -14,7 +15,7 @@ interface RouteParams {
 }
 
 /** GET /api/reels/[id]/comments — latest comments for a reel. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -42,21 +43,18 @@ export async function GET(_request: Request, { params }: RouteParams) {
     include: { user: { select: { id: true, name: true } } },
   });
 
-  return NextResponse.json(
-    {
-      comments: comments.reverse().map((comment) => ({
-        id: comment.id,
-        content: comment.content,
-        createdAt: comment.createdAt,
-        author: {
-          id: comment.user.id,
-          name: comment.user.name ?? "Utilisateur",
-        },
-        isOwner: comment.userId === auth.user.id,
-      })),
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, {
+    comments: comments.reverse().map((comment) => ({
+      id: comment.id,
+      content: comment.content,
+      createdAt: comment.createdAt,
+      author: {
+        id: comment.user.id,
+        name: comment.user.name ?? "Utilisateur",
+      },
+      isOwner: comment.userId === auth.user.id,
+    })),
+  });
 }
 
 /** POST /api/reels/[id]/comments — adds a comment. */

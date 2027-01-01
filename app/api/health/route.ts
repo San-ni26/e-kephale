@@ -1,7 +1,7 @@
 import { connection, NextResponse } from "next/server";
 
 import { getPrisma } from "@/lib/prisma";
-import { getRedis } from "@/lib/redis";
+import { pingRedis } from "@/lib/redis";
 import { checkS3Health } from "@/lib/s3";
 
 async function checkDatabase(): Promise<boolean> {
@@ -15,13 +15,9 @@ async function checkDatabase(): Promise<boolean> {
 }
 
 async function checkRedis(): Promise<boolean> {
-  try {
-    const pong = await getRedis().ping();
-    return pong === "PONG";
-  } catch (error) {
-    console.error("[health] redis check failed:", (error as Error).message);
-    return false;
-  }
+  const ok = await pingRedis(1_500);
+  if (!ok) console.error("[health] redis check failed: unavailable");
+  return ok;
 }
 
 export async function GET() {

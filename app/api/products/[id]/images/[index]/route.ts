@@ -2,6 +2,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { connection, NextResponse } from "next/server";
 
 import { recordAudit } from "@/lib/audit";
+import { imageCacheControl } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import {
@@ -22,7 +23,7 @@ interface RouteParams {
 }
 
 /** GET /api/products/[id]/images/[index] — sert un visuel privé du produit. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -76,7 +77,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
     const headers = new Headers({
       "Content-Type": result.ContentType ?? imageContentTypeForKey(key),
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": imageCacheControl(request),
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
     });

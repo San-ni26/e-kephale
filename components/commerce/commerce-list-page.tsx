@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import {
   Truck,
 } from "lucide-react";
 
+import { useAuth } from "@/components/app-shell";
 import { BusinessFormDialog } from "@/components/commerce/business-form-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,41 +25,29 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatCategory } from "@/components/map/business-card";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import type { CommerceBusinessSummary } from "@/lib/types";
+
+interface CommerceListPayload {
+  businesses: CommerceBusinessSummary[];
+}
 
 export function CommerceListPage() {
   const router = useRouter();
-  const [businesses, setBusinesses] = useState<CommerceBusinessSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const businessesQuery = useCachedQuery<CommerceListPayload>(
+    `commerce:list:${user?.id ?? "anonymous"}`,
+    "/api/commerce/businesses",
+    {
+      staleMs: 60_000,
+      fallbackError:
+        "Impossible de charger vos commerces. Vérifiez votre connexion.",
+    },
+  );
+  const businesses = businessesQuery.data?.businesses ?? [];
+  const loading = businessesQuery.loading;
+  const error = businessesQuery.error;
   const [dialogOpen, setDialogOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/commerce/businesses", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { businesses?: CommerceBusinessSummary[]; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!response.ok) {
-          setError(data?.error ?? "Impossible de charger vos commerces.");
-          return;
-        }
-        setBusinesses(data?.businesses ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Impossible de charger vos commerces. Vérifiez votre connexion.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -101,7 +90,7 @@ export function CommerceListPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => router.refresh()}
+                onClick={() => void businessesQuery.refresh()}
               >
                 <RefreshCw />
                 Réessayer
@@ -199,6 +188,7 @@ export function CommerceListPage() {
         onOpenChange={setDialogOpen}
         onCreated={(business) => {
           setDialogOpen(false);
+          void businessesQuery.revalidate();
           router.push(`/commerce/${business.id}`);
         }}
       />

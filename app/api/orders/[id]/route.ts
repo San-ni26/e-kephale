@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import {
   getDelivererContext,
@@ -13,7 +14,7 @@ interface RouteParams {
 }
 
 /** GET /api/orders/[id] — détail d'une commande pour le client, la boutique ou le livreur. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -54,8 +55,5 @@ export async function GET(_request: Request, { params }: RouteParams) {
     );
   }
 
-  return NextResponse.json(
-    { order: view },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, { order: view });
 }

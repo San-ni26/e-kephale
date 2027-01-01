@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { toChatMessage } from "@/lib/message-view";
 import { getPrisma } from "@/lib/prisma";
@@ -16,7 +17,7 @@ interface RouteParams {
 }
 
 /** GET /api/conversations/[id]/messages — thread for a participant only. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -60,21 +61,16 @@ export async function GET(_request: Request, { params }: RouteParams) {
     (participant) => participant.userId !== auth.user.id,
   );
 
-  return NextResponse.json(
-    {
-      conversation: {
-        id: conversation.id,
-        business: conversation.business,
-        other: other
-          ? { id: other.user.id, name: other.user.name ?? "Utilisateur" }
-          : null,
-      },
-      messages: messages.map((message) =>
-        toChatMessage(message, auth.user.id),
-      ),
+  return jsonWithEtag(request, {
+    conversation: {
+      id: conversation.id,
+      business: conversation.business,
+      other: other
+        ? { id: other.user.id, name: other.user.name ?? "Utilisateur" }
+        : null,
     },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+    messages: messages.map((message) => toChatMessage(message, auth.user.id)),
+  });
 }
 
 /** POST /api/conversations/[id]/messages — sends a message. */

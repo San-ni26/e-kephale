@@ -62,7 +62,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     const headers = new Headers({
       "Content-Type": result.ContentType ?? message.mimeType ?? "application/octet-stream",
       "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
     });

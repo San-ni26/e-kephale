@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ImagePlus, Loader2, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/components/app-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -47,34 +49,20 @@ export function PublishDialog({
   onPublished,
 }: PublishDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const { user } = useAuth();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
-  const [products, setProducts] = useState<OwnedProduct[]>([]);
   const [productId, setProductId] = useState("none");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  // Charge les produits des boutiques de l'utilisateur à l'ouverture.
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    fetch("/api/commerce/products", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json().catch(() => null)) as
-          | { products?: OwnedProduct[] }
-          | null;
-      })
-      .then((data) => {
-        if (!cancelled && data?.products) setProducts(data.products);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  const productsQuery = useCachedQuery<{ products: OwnedProduct[] }>(
+    `commerce:products:${user?.id ?? "anonymous"}`,
+    open ? "/api/commerce/products" : null,
+    { enabled: open, staleMs: 30_000 },
+  );
+  const products = productsQuery.data?.products ?? [];
 
   // Revoke object URLs when they change or unmount.
   useEffect(() => {

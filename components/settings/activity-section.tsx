@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,8 +13,10 @@ import {
   Truck,
 } from "lucide-react";
 
+import { useAuth } from "@/components/app-shell";
 import { BusinessFormDialog } from "@/components/commerce/business-form-dialog";
 import { DeliveryRegisterForm } from "@/components/delivery/delivery-register-form";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -30,51 +32,29 @@ import type {
 
 export function ActivitySection() {
   const router = useRouter();
-  const [businesses, setBusinesses] = useState<CommerceBusinessSummary[]>([]);
-  const [profile, setProfile] = useState<DeliveryProfileView | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const userId = user?.id ?? "anonymous";
+  const businessesQuery = useCachedQuery<{
+    businesses: CommerceBusinessSummary[];
+  }>(
+    `commerce:list:${userId}`,
+    "/api/commerce/businesses",
+    {
+      staleMs: 60_000,
+      fallbackError: "Impossible de charger votre activité.",
+    },
+  );
+  const profileQuery = useCachedQuery<{
+    deliverer: DeliveryProfileView | null;
+  }>(`delivery:profile:${userId}`, "/api/delivery/profile", {
+    staleMs: 60_000,
+    fallbackError: "Impossible de charger votre activité.",
+  });
+  const businesses = businessesQuery.data?.businesses ?? [];
+  const profile = profileQuery.data?.deliverer ?? null;
+  const loading = businessesQuery.loading || profileQuery.loading;
+  const error = businessesQuery.error ?? profileQuery.error;
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      fetch("/api/commerce/businesses", { cache: "no-store" }),
-      fetch("/api/delivery/profile", { cache: "no-store" }),
-    ])
-      .then(async ([businessesResponse, profileResponse]) => {
-        const businessesData = (await businessesResponse
-          .json()
-          .catch(() => null)) as
-          | { businesses?: CommerceBusinessSummary[]; error?: string }
-          | null;
-        const profileData = (await profileResponse.json().catch(() => null)) as
-          | { deliverer?: DeliveryProfileView | null; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!businessesResponse.ok) {
-          setError(
-            businessesData?.error ?? "Impossible de charger votre activité.",
-          );
-          return;
-        }
-        setBusinesses(businessesData?.businesses ?? []);
-        setProfile(profileData?.deliverer ?? null);
-        setError(null);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Impossible de charger votre activité.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
 
   return (
     <section className="space-y-3">
@@ -116,9 +96,8 @@ export function ActivitySection() {
               size="sm"
               variant="outline"
               onClick={() => {
-                setError(null);
-                setLoading(true);
-                setReloadKey((value) => value + 1);
+                void businessesQuery.refresh();
+                void profileQuery.refresh();
               }}
             >
               <RefreshCw />
@@ -245,7 +224,7 @@ export function ActivitySection() {
               ) : (
                 <DeliveryRegisterForm
                   onRegistered={(nextProfile) => {
-                    setProfile(nextProfile);
+                    profileQuery.mutate({ deliverer: nextProfile });
                     router.refresh();
                   }}
                 />
@@ -260,6 +239,7 @@ export function ActivitySection() {
         onOpenChange={setDialogOpen}
         onCreated={(business) => {
           setDialogOpen(false);
+          void businessesQuery.revalidate();
           router.push(`/commerce/${business.id}`);
         }}
       />

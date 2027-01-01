@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, useEffect } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Loader2,
   LocateFixed,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/components/app-shell";
 import {
   BusinessCard,
   formatCategory,
@@ -21,6 +22,7 @@ import {
 import type { MapFocus } from "@/components/map/business-map";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import type { Business } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -38,12 +40,30 @@ const BusinessMap = dynamic(
 );
 
 const ALL = "Toutes";
+const BUSINESSES_STALE_MS = 120_000;
+
+interface BusinessesPayload {
+  businesses: Business[];
+}
 
 export function MapPage() {
   const router = useRouter();
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const businessesQuery = useCachedQuery<BusinessesPayload>(
+    `businesses:${user?.id ?? "anonymous"}`,
+    "/api/businesses",
+    {
+      staleMs: BUSINESSES_STALE_MS,
+      fallbackError:
+        "Impossible de charger les commerces. Vérifiez votre connexion.",
+    },
+  );
+  const businesses = useMemo(
+    () => businessesQuery.data?.businesses ?? [],
+    [businessesQuery.data],
+  );
+  const loading = businessesQuery.loading;
+  const error = businessesQuery.error;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>(ALL);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -56,63 +76,6 @@ export function MapPage() {
   const [locating, setLocating] = useState(false);
   const [chatLoadingId, setChatLoadingId] = useState<string | null>(null);
   const chatRequestRef = useRef(false);
-
-  const fetchBusinesses = useCallback(async () => {
-    try {
-      const response = await fetch("/api/businesses", { cache: "no-store" });
-      const data = (await response.json().catch(() => null)) as
-        | { businesses?: Business[]; error?: string }
-        | null;
-      if (!response.ok) {
-        if (response.status !== 401) {
-          setError(data?.error ?? "Impossible de charger les commerces.");
-        }
-        return;
-      }
-      setBusinesses(data?.businesses ?? []);
-    } catch {
-      setError("Impossible de charger les commerces. Vérifiez votre connexion.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadBusinesses = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    await fetchBusinesses();
-  }, [fetchBusinesses]);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/businesses", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { businesses?: Business[]; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!response.ok) {
-          if (response.status !== 401) {
-            setError(data?.error ?? "Impossible de charger les commerces.");
-          }
-          return;
-        }
-        setBusinesses(data?.businesses ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError(
-            "Impossible de charger les commerces. Vérifiez votre connexion.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(businesses.map((item) => item.category)));
@@ -219,7 +182,11 @@ export function MapPage() {
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
             <MapPin className="size-6 text-muted-foreground" />
             <p className="text-sm">{error}</p>
-            <Button size="sm" variant="outline" onClick={() => void loadBusinesses()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void businessesQuery.refresh()}
+            >
               <RefreshCw />
               Réessayer
             </Button>

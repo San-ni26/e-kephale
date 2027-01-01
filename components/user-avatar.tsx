@@ -29,6 +29,8 @@ export function UserAvatar({
         <img
           src={src}
           alt={alt ?? name ?? "Photo de profil"}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover"
         />
       ) : (

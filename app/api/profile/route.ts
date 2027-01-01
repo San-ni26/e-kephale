@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext, toPublicUser } from "@/lib/auth";
 import { businessImageUrls } from "@/lib/business-images";
 import { getPrisma } from "@/lib/prisma";
@@ -76,7 +77,7 @@ const reelInclude = {
  * vidéos publiées, vidéos boutique (produit associé), vidéos aimées, boutiques,
  * abonnés et abonnements.
  */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -200,7 +201,5 @@ export async function GET() {
     following,
   };
 
-  return NextResponse.json(data, {
-    headers: { "Cache-Control": "no-store" },
-  });
+  return jsonWithEtag(request, data);
 }

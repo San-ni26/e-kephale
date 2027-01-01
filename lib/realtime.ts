@@ -1,5 +1,5 @@
 import "server-only";
-import { getRedis } from "@/lib/redis";
+import { getRedis, isRedisReady } from "@/lib/redis";
 
 /**
  * Bus temps réel léger basé sur Redis Pub/Sub.
@@ -33,6 +33,9 @@ export async function publishRealtime(
 ): Promise<void> {
   const unique = Array.from(new Set(Array.isArray(channels) ? channels : [channels]));
   if (unique.length === 0) return;
+  // Sans Redis prêt, inutile de créer une promesse qui attendrait un socket :
+  // les clients se synchronisent via leur revalidation périodique.
+  if (!isRedisReady()) return;
 
   const publishing = Promise.all(
     unique.map((channel) => getRedis().publish(channel, type)),

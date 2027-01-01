@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
@@ -26,7 +27,7 @@ function pickOtherParticipant(
 }
 
 /** GET /api/conversations — inbox for the signed-in user. */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -85,10 +86,7 @@ export async function GET() {
     }),
   );
 
-  return NextResponse.json(
-    { conversations },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, { conversations });
 }
 
 /**

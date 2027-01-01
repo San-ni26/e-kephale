@@ -8,7 +8,7 @@ import {
   DELIVERY_CHANNEL,
   userChannel,
 } from "@/lib/realtime";
-import { getRedis } from "@/lib/redis";
+import { getRedis, isRedisReady } from "@/lib/redis";
 
 const HEARTBEAT_MS = 25_000;
 
@@ -57,6 +57,22 @@ export async function GET(request: Request) {
   }
 
   const encoder = new TextEncoder();
+  const sseHeaders = {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  };
+
+  // Redis absent : réponse immédiate pour que le client arrête d'attendre et
+  // bascule sur sa revalidation périodique (aucun blocage de requête).
+  if (!isRedisReady()) {
+    return new Response(
+      `data: ${JSON.stringify({ type: "unavailable", at: Date.now() })}\n\n`,
+      { headers: sseHeaders },
+    );
+  }
+
   const subscriber = getRedis().duplicate();
   subscriber.on("error", (error) => {
     console.error("[realtime] subscriber error:", error.message);
@@ -139,12 +155,5 @@ export async function GET(request: Request) {
     },
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-    },
-  });
+  return new Response(stream, { headers: sseHeaders });
 }

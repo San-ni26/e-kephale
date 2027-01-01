@@ -32,6 +32,7 @@ import { toast } from "sonner";
 
 import { formatCategory } from "@/components/map/business-card";
 import { CallLink, OrderCard } from "@/components/orders/order-card";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useRealtime } from "@/hooks/use-realtime";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -825,9 +826,20 @@ function BusinessSettingsForm({
 
 export function CommerceDashboard({ businessId }: { businessId: string }) {
   const router = useRouter();
-  const [detail, setDetail] = useState<CommerceBusinessDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const detailQuery = useCachedQuery<CommerceBusinessDetail>(
+    `commerce:business:${businessId}`,
+    `/api/commerce/businesses/${businessId}`,
+    {
+      staleMs: 30_000,
+      fallbackError:
+        "Impossible de charger ce commerce. Vérifiez votre connexion.",
+    },
+  );
+  const detail = detailQuery.data;
+  const loading = detailQuery.loading;
+  const error = detailQuery.error;
+  const mutateDetail = detailQuery.mutate;
+  const { revalidate } = detailQuery;
   const [productDialog, setProductDialog] = useState<{
     open: boolean;
     product: ProductSummary | null;
@@ -836,60 +848,21 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
   const [delivererPhone, setDelivererPhone] = useState("");
   const [addingDeliverer, setAddingDeliverer] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
 
-  useRealtime(() => setReloadKey((value) => value + 1));
+  useRealtime(() => {
+    void revalidate();
+  });
 
+  // Repli silencieux si le flux SSE est indisponible.
   useEffect(() => {
-    if (!businessId) return;
-    let cancelled = false;
-
-    const load = (initial: boolean) => {
-      fetch(`/api/commerce/businesses/${businessId}`, { cache: "no-store" })
-        .then(async (response) => {
-          const data = (await response.json().catch(() => null)) as
-            | (CommerceBusinessDetail & { error?: string })
-            | null;
-          if (cancelled) return;
-          if (!response.ok || !data?.business) {
-            if (initial) {
-              setError(data?.error ?? "Impossible de charger ce commerce.");
-            }
-            return;
-          }
-          setError(null);
-          setDetail({
-            business: data.business,
-            products: data.products,
-            deliverers: data.deliverers,
-            orders: data.orders,
-          });
-        })
-        .catch(() => {
-          if (!cancelled && initial) {
-            setError(
-              "Impossible de charger ce commerce. Vérifiez votre connexion.",
-            );
-          }
-        })
-        .finally(() => {
-          if (!cancelled && initial) setLoading(false);
-        });
-    };
-
-    void load(true);
-    // Repli si le flux SSE est indisponible (les événements mettent à jour immédiatement).
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load(false);
+      if (document.visibilityState === "visible") void revalidate();
     }, 30_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [businessId, reloadKey]);
+    return () => window.clearInterval(interval);
+  }, [revalidate]);
 
   function updateProduct(saved: ProductSummary) {
-    setDetail((current) => {
+    mutateDetail((current) => {
       if (!current) return current;
       const exists = current.products.some((item) => item.id === saved.id);
       return {
@@ -935,7 +908,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
         toast.error(data?.error ?? "Impossible de supprimer le produit.");
         return;
       }
-      setDetail((current) =>
+      mutateDetail((current) =>
         current
           ? {
               ...current,
@@ -976,7 +949,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
         return;
       }
       const saved = data.deliverer;
-      setDetail((current) =>
+      mutateDetail((current) =>
         current
           ? { ...current, deliverers: [saved, ...current.deliverers] }
           : current,
@@ -1015,7 +988,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
         toast.error(data?.error ?? "Impossible de retirer le livreur.");
         return;
       }
-      setDetail((current) =>
+      mutateDetail((current) =>
         current
           ? {
               ...current,
@@ -1060,7 +1033,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
         return;
       }
       const updated = data.order;
-      setDetail((current) =>
+      mutateDetail((current) =>
         current
           ? {
               ...current,
@@ -1094,7 +1067,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
         return;
       }
       const updated = data.order;
-      setDetail((current) =>
+      mutateDetail((current) =>
         current
           ? {
               ...current,
@@ -1131,11 +1104,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => {
-              setError(null);
-              setLoading(true);
-              setReloadKey((value) => value + 1);
-            }}
+            onClick={() => void detailQuery.refresh()}
           >
             <RefreshCw />
             Réessayer
@@ -1371,6 +1340,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                             src={product.imageUrls[0]}
                             alt={product.name}
                             loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         </div>
@@ -1551,7 +1521,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
               key={business.id}
               business={business}
               onSaved={(updated) => {
-                setDetail((current) =>
+                mutateDetail((current) =>
                   current ? { ...current, business: updated } : current,
                 );
                 router.refresh();

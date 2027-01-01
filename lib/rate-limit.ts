@@ -1,5 +1,5 @@
 import "server-only";
-import { getRedis } from "@/lib/redis";
+import { getRedis, isRedisReady } from "@/lib/redis";
 
 export interface RateLimitOptions {
   /** Unique bucket key, e.g. `login:${ip}`. */
@@ -17,10 +17,55 @@ export interface RateLimitResult {
   reset: number;
 }
 
+interface MemoryBucket {
+  hits: number[];
+}
+
+/** Repli local en mémoire quand Redis est indisponible (par instance). */
+const memoryBuckets = new Map<string, MemoryBucket>();
+let lastMemoryCleanup = Date.now();
+
+function memoryRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  now: number,
+): RateLimitResult {
+  if (now - lastMemoryCleanup > 60_000 || memoryBuckets.size > 5_000) {
+    lastMemoryCleanup = now;
+    for (const [bucketKey, bucket] of memoryBuckets) {
+      const newest = bucket.hits[bucket.hits.length - 1] ?? 0;
+      if (newest <= now - windowMs) memoryBuckets.delete(bucketKey);
+    }
+  }
+
+  const bucket = memoryBuckets.get(key) ?? { hits: [] };
+  const hits = bucket.hits.filter((timestamp) => timestamp > now - windowMs);
+  if (hits.length >= limit) {
+    const oldest = hits[0] ?? now;
+    memoryBuckets.set(key, { hits });
+    return {
+      success: false,
+      limit,
+      remaining: 0,
+      reset: oldest + windowMs,
+    };
+  }
+
+  hits.push(now);
+  memoryBuckets.set(key, { hits });
+  return {
+    success: true,
+    limit,
+    remaining: Math.max(0, limit - hits.length),
+    reset: now + windowMs,
+  };
+}
+
 /**
  * Sliding-window rate limiter backed by Redis (atomic Lua script).
- * Fails open with an error log if Redis is unreachable so that a Redis
- * outage does not take down the whole application.
+ * Si Redis est absent ou en panne, un compteur mémoire local prend le relais
+ * immédiatement : pas de latence ajoutée et pas de protection perdue.
  */
 export async function rateLimit({
   key,
@@ -31,6 +76,10 @@ export async function rateLimit({
   const now = Date.now();
   const redisKey = `ratelimit:${key}`;
   const member = `${now}:${Math.random().toString(36).slice(2)}`;
+
+  if (!isRedisReady()) {
+    return memoryRateLimit(key, limit, windowMs, now);
+  }
 
   const script = `
     local key = KEYS[1]
@@ -74,14 +123,8 @@ export async function rateLimit({
       remaining: Math.max(0, limit - count),
       reset,
     };
-  } catch (error) {
-    console.error("[rate-limit] Redis unavailable, failing open:", (error as Error).message);
-    return {
-      success: true,
-      limit,
-      remaining: limit,
-      reset: now + windowMs,
-    };
+  } catch {
+    return memoryRateLimit(key, limit, windowMs, now);
   }
 }
 

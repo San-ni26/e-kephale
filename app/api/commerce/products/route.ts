@@ -1,11 +1,12 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { toProductView } from "@/lib/product-images";
 
 /** GET /api/commerce/products — produits de toutes les boutiques de l'utilisateur. */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -21,13 +22,10 @@ export async function GET() {
     include: { business: { select: { id: true, name: true } } },
   });
 
-  return NextResponse.json(
-    {
-      products: products.map((product) => ({
-        ...toProductView(product),
-        business: product.business,
-      })),
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, {
+    products: products.map((product) => ({
+      ...toProductView(product),
+      business: product.business,
+    })),
+  });
 }

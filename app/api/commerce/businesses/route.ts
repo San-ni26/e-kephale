@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import { businessImageUrls } from "@/lib/business-images";
@@ -27,7 +28,7 @@ type BillingStatus =
   | "DELIVERED";
 
 /** GET /api/commerce/businesses — commerces détenus par l'utilisateur. */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -100,10 +101,7 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json(
-    { businesses: summaries },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, { businesses: summaries });
 }
 
 /** POST /api/commerce/businesses — crée le commerce (compte commercial) de l'utilisateur. */

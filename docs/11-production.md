@@ -23,6 +23,17 @@ Convient à un lancement pilote (une ville, un nombre limité de boutiques et de
 - **Tuiles de carte** : ne pas dépendre de `tile.openstreetmap.org` à grande échelle (politique d'usage et absence de SLA). Finaliser le fond Mali local ou héberger un serveur de tuiles (Protomaps/TileServer) derrière un CDN.
 - **Temps réel** : les commandes, l'espace livreur, la messagerie, le tableau de bord boutique, la vitrine et la fiche produit utilisent **SSE** (`GET /api/realtime`) avec Redis Pub/Sub (signaux d'invalidation ciblés, aucun contenu sensible) et un polling de repli 15–30 s. Le canal `rt:catalog` diffuse les changements de catalogue à tous les comptes connectés : surveiller sa fréquence si le catalogue devient très dynamique. Pour un très fort trafic : dimensionner les connexions SSE simultanées (proxy/load balancer, timeouts), surveiller le nombre de clients Redis abonnés et envisager un fan-out dédié ou WebSocket si des échanges bidirectionnels deviennent nécessaires.
 - **Médias** : vérifier la charge réseau/S3 et ajouter du cache/CDN ; les reels acceptent jusqu'à 30 Mo.
+- **Cache applicatif** : les réponses JSON de lecture portent un `ETag` (`304 Not Modified`) et les écrans conservent leur dernière donnée en mémoire d'onglet (stale-while-revalidate) : les retours de navigation ne redemandent plus le corps des ressources inchangées. Les images versionnées (`?v=`) et les vidéos de reels sont mises en cache longtemps par le navigateur ; le service worker continue de ne jamais mettre en cache les `/api/`.
+
+### Hébergement managé (Render)
+
+Configuration type vérifiée pour `https://e-kephale.onrender.com` :
+
+- **PostgreSQL Render** : `DATABASE_URL` avec `sslmode=verify-full` ; appliquer les migrations avec `npx prisma migrate deploy` avant le déploiement. Ne jamais lancer le seed en production (`ALLOW_PRODUCTION_SEED=false`).
+- **Cloudflare R2** : `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` / clés d'accès côté serveur, et `NEXT_PUBLIC_S3_ENDPOINT` (URL publique du endpoint R2, intégrée à la CSP **au moment du build**). Définir aussi `NEXT_PUBLIC_APP_URL=https://e-kephale.onrender.com`.
+- **Redis Render** : créer une instance **Render Key Value** et renseigner `REDIS_URL`. Sans elle, `/api/health` reste `degraded` (`redis: false`), le SSE répond `unavailable` (repli polling) et le rate limiting utilise un compteur mémoire par instance.
+- **Build** : `npm ci && npx prisma generate && npm run build` (les variables `NEXT_PUBLIC_*` doivent être présentes au build) ; healthcheck sur `/api/health`.
+- Vérifier après déploiement : `curl -s https://e-kephale.onrender.com/api/health` doit renvoyer `status: "ok"` avec `database`, `redis` et `s3` à `true`.
 
 > Les sessions sont stockées en base (`sessions`), donc révocables ; l'application peut donc être répliquée sans sticky sessions.
 
@@ -144,7 +155,7 @@ Dependabot surveille les dépendances npm, les images Docker et les GitHub Actio
 | --- | --- |
 | `/api/health` dégradé | `docker compose ps` puis `docker compose logs app postgres redis minio` ; identifier le service en échec ; redémarrer le service concerné (`docker compose restart <service>`) |
 | PostgreSQL indisponible | Vérifier l'espace disque et les logs ; redémarrer `postgres` ; si corruption, restaurer la dernière sauvegarde validée avec `restore.sh` |
-| Redis indisponible | Redémarrer `redis` ; l'application bascule en repli si possible mais le rate limiting/cache peuvent être dégradés |
+| Redis indisponible | Redémarrer `redis` (ou configurer `REDIS_URL` sur l'hébergeur) ; les requêtes ne sont plus ralenties (échec immédiat) et le rate limiting bascule sur un compteur mémoire par instance, mais le SSE temps réel et le cache d'itinéraire sont dégradés (repli polling) |
 | MinIO/S3 indisponible | Vérifier le disque et `minio` ; les images/reels ne seront plus servis ; restaurer le volume ou le bucket depuis une sauvegarde |
 | OSRM externe en panne | Le proxy bascule en repli ligne directe ; vérifier `OSRM_BASE_URL` et la connectivité sortante |
 | Déploiement cassé | Revenir au tag/commit précédent et reconstruire (`docker compose up -d --build`) ; les migrations Prisma sont à sens unique : si une migration destructive a été appliquée, restaurer la sauvegarde pré-déploiement |

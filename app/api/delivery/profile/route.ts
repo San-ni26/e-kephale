@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import { getDeliveryProfileView } from "@/lib/order-view";
@@ -17,7 +18,7 @@ import {
 } from "@/lib/validation";
 
 /** GET /api/delivery/profile — profil livreur de l'utilisateur (ou null). */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -28,10 +29,7 @@ export async function GET() {
   }
 
   const deliverer = await getDeliveryProfileView(auth.user.id);
-  return NextResponse.json(
-    { deliverer },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, { deliverer });
 }
 
 /**

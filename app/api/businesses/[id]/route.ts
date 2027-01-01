@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { businessImageUrls } from "@/lib/business-images";
 import { getPrisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ interface RouteParams {
 }
 
 /** GET /api/businesses/[id] — fiche boutique + catalogue de produits. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -45,42 +46,39 @@ export async function GET(_request: Request, { params }: RouteParams) {
     );
   }
 
-  return NextResponse.json(
-    {
-      business: {
-        id: business.id,
-        name: business.name,
-        category: business.category,
-        description: business.description,
-        address: business.address,
-        city: business.city,
-        phone: business.phone,
-        latitude: business.latitude,
-        longitude: business.longitude,
-        rating: business.rating,
-        ownerId: business.ownerId,
-        ownerName: business.owner?.name ?? null,
-        isActive: business.isActive,
-        deliveryBilling: business.deliveryBilling,
-        deliveryBaseFee: business.deliveryBaseFee,
-        deliveryFeePerKm: business.deliveryFeePerKm,
-        ...businessImageUrls(business),
-        canChat: Boolean(business.ownerId && business.ownerId !== auth.user.id),
-        isOwner,
-        products: business.products.map((product) => ({
-          id: product.id,
-          businessId: product.businessId,
-          name: product.name,
-          description: product.description,
-          category: product.category,
-          price: product.price,
-          isAvailable: product.isAvailable,
-          imageUrls: productImageUrls(product),
-          createdAt: product.createdAt.toISOString(),
-          updatedAt: product.updatedAt.toISOString(),
-        })),
-      },
+  return jsonWithEtag(request, {
+    business: {
+      id: business.id,
+      name: business.name,
+      category: business.category,
+      description: business.description,
+      address: business.address,
+      city: business.city,
+      phone: business.phone,
+      latitude: business.latitude,
+      longitude: business.longitude,
+      rating: business.rating,
+      ownerId: business.ownerId,
+      ownerName: business.owner?.name ?? null,
+      isActive: business.isActive,
+      deliveryBilling: business.deliveryBilling,
+      deliveryBaseFee: business.deliveryBaseFee,
+      deliveryFeePerKm: business.deliveryFeePerKm,
+      ...businessImageUrls(business),
+      canChat: Boolean(business.ownerId && business.ownerId !== auth.user.id),
+      isOwner,
+      products: business.products.map((product) => ({
+        id: product.id,
+        businessId: product.businessId,
+        name: product.name,
+        description: product.description,
+        category: product.category,
+        price: product.price,
+        isAvailable: product.isAvailable,
+        imageUrls: productImageUrls(product),
+        createdAt: product.createdAt.toISOString(),
+        updatedAt: product.updatedAt.toISOString(),
+      })),
     },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  });
 }

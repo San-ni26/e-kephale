@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Heart,
@@ -24,10 +24,12 @@ import { cn } from "@/lib/utils";
 interface ReelSlideProps {
   reel: FeedReel;
   index: number;
-  total: number;
   active: boolean;
+  /** Vrai pour le reel actif et ses voisins immédiats : limite les téléchargements. */
+  shouldLoad: boolean;
   muted: boolean;
   onToggleMute: () => void;
+  onAutoplayBlocked: () => void;
   onLike: (reelId: string) => void;
   onOpenComments: (reel: FeedReel) => void;
   onShare: (reel: FeedReel) => void;
@@ -37,10 +39,11 @@ interface ReelSlideProps {
 export function ReelSlide({
   reel,
   index,
-  total,
   active,
+  shouldLoad,
   muted,
   onToggleMute,
+  onAutoplayBlocked,
   onLike,
   onOpenComments,
   onShare,
@@ -48,33 +51,119 @@ export function ReelSlide({
 }: ReelSlideProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const burstTimer = useRef<number | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const mutedRef = useRef(muted);
+  const autoplayBlockedRef = useRef(onAutoplayBlocked);
+  const [paused, setPaused] = useState(true);
   const [burst, setBurst] = useState(false);
 
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    autoplayBlockedRef.current = onAutoplayBlocked;
+  }, [onAutoplayBlocked]);
+
+  // Lecture automatique du reel actif avec tentative de son.
+  // Si le navigateur bloque l'autoplay sonore, on bascule en muet et on
+  // signale le blocage au fil pour proposer « Activer le son ».
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    if (active) {
+    if (!shouldLoad) {
+      video.pause();
+      if (video.hasAttribute("src")) {
+        video.removeAttribute("src");
+        video.load();
+      }
+      return;
+    }
+
+    if (!active) {
+      video.pause();
+      return;
+    }
+
+    let cancelled = false;
+
+    const start = async () => {
       try {
         video.currentTime = 0;
       } catch {
         // Seeking may throw before metadata is loaded; playback still starts.
       }
+      video.muted = mutedRef.current;
+
+      try {
+        await video.play();
+        if (!cancelled) setPaused(false);
+      } catch (error) {
+        if (cancelled) return;
+        const name =
+          typeof error === "object" && error && "name" in error
+            ? (error as { name?: string }).name
+            : "";
+        if (!mutedRef.current && name === "NotAllowedError") {
+          autoplayBlockedRef.current();
+          video.muted = true;
+          try {
+            await video.play();
+            if (!cancelled) setPaused(false);
+            return;
+          } catch {
+            // Même le muet a été refusé : l'utilisateur relancera manuellement.
+          }
+        }
+        if (!cancelled) setPaused(true);
+      }
+    };
+
+    void start();
+    return () => {
+      cancelled = true;
+      // Quitter l'accueil (ou masquer la vue via React Activity) démonte les
+      // effets : la vidéo doit s'arrêter immédiatement, pas continuer en fond.
+      video.pause();
+    };
+  }, [active, shouldLoad]);
+
+  // Applique le son demandé sans redémarrer la vidéo en cours.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = muted;
+    if (active && shouldLoad && !muted && video.paused && video.getAttribute("src")) {
       void video
         .play()
         .then(() => setPaused(false))
         .catch(() => setPaused(true));
-    } else {
-      video.pause();
     }
-  }, [active]);
+  }, [muted, active, shouldLoad]);
 
+  // Met la vidéo en pause quand l'application passe en arrière-plan.
   useEffect(() => {
+    if (!active || !shouldLoad) return;
     const video = videoRef.current;
-    if (video) video.muted = muted;
-  }, [muted]);
+    if (!video) return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        video.pause();
+      } else {
+        void video
+          .play()
+          .then(() => setPaused(false))
+          .catch(() => setPaused(true));
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      video.pause();
+    };
+  }, [active, shouldLoad]);
 
   useEffect(() => {
     return () => {
@@ -82,17 +171,20 @@ export function ReelSlide({
     };
   }, []);
 
-  function togglePlay() {
+  const togglePlay = useCallback(() => {
     if (!active) return;
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
-      void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
+      void video
+        .play()
+        .then(() => setPaused(false))
+        .catch(() => setPaused(true));
     } else {
       video.pause();
       setPaused(true);
     }
-  }
+  }, [active]);
 
   function handleDoubleClick() {
     if (!reel.liked) onLike(reel.id);
@@ -109,25 +201,22 @@ export function ReelSlide({
     >
       <video
         ref={videoRef}
-        src={reel.videoUrl}
+        src={shouldLoad ? reel.videoUrl : undefined}
         className="absolute inset-0 h-full w-full object-cover"
         loop
         playsInline
         muted={muted}
-        preload={index <= 1 ? "auto" : "metadata"}
+        preload={active ? "auto" : shouldLoad ? "metadata" : "none"}
+        disablePictureInPicture
         onClick={togglePlay}
         onDoubleClick={handleDoubleClick}
-        onTimeUpdate={(event) => {
-          const video = event.currentTarget;
-          if (video.duration > 0) {
-            setProgress(Math.min(1, video.currentTime / video.duration));
-          }
-        }}
+        onPlaying={() => setPaused(false)}
+        onPause={() => setPaused(true)}
         aria-label={reel.caption ?? `Reel de ${reel.author.name}`}
       />
 
       {/* Scrims for legibility */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black/95 via-black/55 to-transparent" />
 
       {/* Segmented progress
@@ -152,8 +241,8 @@ export function ReelSlide({
         ))}
       </div> */}
 
-      {/* Top bar */}
-      <div className="absolute inset-x-0 top-3 z-20 flex items-center justify-between px-3 pt-3">
+      {/* Top bar — collée au bord supérieur, sous la barre d'état du téléphone */}
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-md">
           <span className="size-1.5 rounded-full bg-white" />
           Pour vous
@@ -171,6 +260,7 @@ export function ReelSlide({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? "Activer le son" : "Couper le son"}
+            aria-pressed={!muted}
             className="flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             {muted ? (

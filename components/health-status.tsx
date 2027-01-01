@@ -20,20 +20,30 @@ const labels: Record<keyof HealthResponse["services"], string> = {
   s3: "S3 / MinIO",
 };
 
+const HEALTH_STALE_MS = 30_000;
+
+let healthCache: { data: HealthResponse; at: number } | null = null;
+
 export function HealthStatus() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [health, setHealth] = useState<HealthResponse | null>(
+    () => healthCache?.data ?? null,
+  );
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (healthCache && Date.now() - healthCache.at < HEALTH_STALE_MS) return;
     let active = true;
 
     fetch("/api/health", { cache: "no-store" })
       .then((response) => response.json())
       .then((data: HealthResponse) => {
-        if (active) setHealth(data);
+        if (!active) return;
+        healthCache = { data, at: Date.now() };
+        setHealth(data);
+        setFailed(false);
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active && !healthCache) setFailed(true);
       });
 
     return () => {

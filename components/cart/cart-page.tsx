@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -30,6 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { requestCurrentPosition } from "@/lib/browser-geo";
 import {
   cartCount,
@@ -53,7 +54,6 @@ export function CartPage() {
   const router = useRouter();
   const { user } = useAuth();
   const cart = useCart();
-  const [shop, setShop] = useState<BusinessShop | null>(null);
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [phone, setPhone] = useState(user?.phone ?? "");
@@ -62,49 +62,30 @@ export function CartPage() {
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeOrders, setActiveOrders] = useState<OrderView[]>([]);
 
   const businessId = cart[0]?.businessId ?? null;
   const businessName = cart[0]?.businessName ?? "";
   const count = cartCount(cart);
   const subtotal = cartSubtotal(cart);
 
-  useEffect(() => {
-    if (!businessId) return;
-    let cancelled = false;
-    fetch(`/api/businesses/${businessId}`, { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { business?: BusinessShop; error?: string }
-          | null;
-        if (cancelled) return;
-        if (response.ok && data?.business) {
-          setShop(data.business);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [businessId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/orders", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const data = (await response.json().catch(() => null)) as
-          | { orders?: OrderView[] }
-          | null;
-        if (!cancelled && data?.orders) {
-          setActiveOrders(data.orders.filter((order) => isActiveOrderStatus(order.status)));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const shopQuery = useCachedQuery<{ business: BusinessShop }>(
+    `business:${businessId ?? "none"}`,
+    businessId ? `/api/businesses/${businessId}` : null,
+    { enabled: Boolean(businessId), staleMs: 60_000 },
+  );
+  const shop = shopQuery.data?.business ?? null;
+  const ordersQuery = useCachedQuery<{ orders: OrderView[] }>(
+    `orders:${user?.id ?? "anonymous"}`,
+    "/api/orders",
+    { staleMs: 10_000 },
+  );
+  const activeOrders = useMemo(
+    () =>
+      (ordersQuery.data?.orders ?? []).filter((order) =>
+        isActiveOrderStatus(order.status),
+      ),
+    [ordersQuery.data],
+  );
 
   const currentShop = shop && shop.id === businessId ? shop : null;
   const distanceKm =
@@ -180,6 +161,7 @@ export function CartPage() {
         return;
       }
       clearCart();
+      void ordersQuery.revalidate();
       toast.success(
         `Commande ${data.order.reference} envoyée aux livreurs !`,
         { duration: 6000 },

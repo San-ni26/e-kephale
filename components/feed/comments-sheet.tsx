@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Loader2, MessageCircle, Send } from "lucide-react";
 
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,53 +29,32 @@ export function CommentsSheet({
   onOpenChange,
   onCommentAdded,
 }: CommentsSheetProps) {
-  const [comments, setComments] = useState<ReelComment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [content, setContent] = useState("");
   const [posting, setPosting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const reelId = reel?.id ?? null;
+  const commentsQuery = useCachedQuery<{ comments: ReelComment[] }>(
+    `comments:${reelId ?? "none"}`,
+    reelId ? `/api/reels/${reelId}/comments` : null,
+    {
+      enabled: open && Boolean(reelId),
+      staleMs: 15_000,
+      fallbackError: "Impossible de charger les commentaires.",
+    },
+  );
+  const comments = commentsQuery.data?.comments ?? [];
+  const loading = commentsQuery.loading;
+  const error = submitError ?? commentsQuery.error;
 
   function handleOpenChange(next: boolean) {
     if (!next) {
-      setComments([]);
-      setLoading(true);
-      setError(null);
+      setSubmitError(null);
       setContent("");
       setPosting(false);
     }
     onOpenChange(next);
   }
-
-  useEffect(() => {
-    if (!open || !reelId) return;
-    let cancelled = false;
-
-    fetch(`/api/reels/${reelId}/comments`, { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { comments?: ReelComment[]; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!response.ok) {
-          setError(data?.error ?? "Impossible de charger les commentaires.");
-          setComments([]);
-          return;
-        }
-        setComments(data?.comments ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Impossible de charger les commentaires.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, reelId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,7 +63,7 @@ export function CommentsSheet({
     if (!trimmed) return;
 
     setPosting(true);
-    setError(null);
+    setSubmitError(null);
     try {
       const response = await fetch(`/api/reels/${reelId}/comments`, {
         method: "POST",
@@ -95,15 +75,18 @@ export function CommentsSheet({
         | null;
 
       if (!response.ok || !data?.comment) {
-        setError(data?.error ?? "Impossible d'envoyer le commentaire.");
+        setSubmitError(data?.error ?? "Impossible d'envoyer le commentaire.");
         return;
       }
 
-      setComments((current) => [...current, data.comment!]);
+      commentsQuery.mutate((current) => ({
+        ...current,
+        comments: [...current.comments, data.comment!],
+      }));
       setContent("");
       onCommentAdded(reelId);
     } catch {
-      setError("Impossible d'envoyer le commentaire.");
+      setSubmitError("Impossible d'envoyer le commentaire.");
     } finally {
       setPosting(false);
     }

@@ -39,6 +39,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  isCacheFresh,
+  readCache,
+  revalidateCache,
+  writeCache,
+} from "@/lib/client-cache";
 import { formatFcfa } from "@/lib/geo";
 import { formatCount, formatLongDate, timeAgo } from "@/lib/format";
 import { IMAGE_TYPES } from "@/lib/image-upload";
@@ -50,6 +56,8 @@ import type {
 } from "@/lib/types";
 import { MAX_AVATAR_IMAGE_BYTES } from "@/lib/user-images";
 import { cn } from "@/lib/utils";
+
+const PROFILE_STALE_MS = 60_000;
 
 function profileHandle(name: string | null, email: string): string {
   const source = (name ?? email.split("@")[0] ?? "utilisateur")
@@ -69,27 +77,57 @@ function ReelTile({
   onOpen: (reel: FeedReel) => void;
   showAuthor?: boolean;
 }) {
+  const holderRef = useRef<HTMLButtonElement>(null);
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
+
+  // Ne télécharge la métadonnée vidéo que lorsque la tuile approche du viewport.
+  useEffect(() => {
+    if (visible) return;
+    const node = holderRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible]);
+
   return (
     <button
+      ref={holderRef}
       type="button"
       onClick={() => onOpen(reel)}
       className="group relative aspect-[9/16] overflow-hidden rounded-xl border border-border/60 bg-black text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={reel.caption ?? `Vidéo de ${reel.author.name}`}
     >
-      <video
-        src={reel.videoUrl}
-        muted
-        playsInline
-        preload="metadata"
-        className="h-full w-full object-cover"
-        onLoadedMetadata={(event) => {
-          try {
-            event.currentTarget.currentTime = 0.1;
-          } catch {
-            // Seeking may fail before the video is ready; the tile still renders.
-          }
-        }}
-      />
+      {visible ? (
+        <video
+          src={reel.videoUrl}
+          muted
+          playsInline
+          preload="metadata"
+          className="h-full w-full object-cover"
+          onLoadedMetadata={(event) => {
+            try {
+              event.currentTarget.currentTime = 0.1;
+            } catch {
+              // Seeking may fail before the video is ready; the tile still renders.
+            }
+          }}
+        />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neutral-800 via-neutral-900 to-black text-white/30">
+          <Film className="size-6" />
+        </span>
+      )}
       <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
 
       {reel.product && (
@@ -202,9 +240,13 @@ function FollowListDialog({
 
 export function ProfilePage() {
   const { user, setUser } = useAuth();
+  const cacheKey = `profile:${user?.id ?? "me"}`;
+  const cachedProfile = readCache<ProfileData>(cacheKey);
   const avatarInputRef = useRef<HTMLInputElement>(null);
-  const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<ProfileData | null>(
+    () => cachedProfile?.data ?? null,
+  );
+  const [loading, setLoading] = useState(() => !cachedProfile);
   const [error, setError] = useState<string | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [viewerReel, setViewerReel] = useState<FeedReel | null>(null);
@@ -215,94 +257,96 @@ export function ProfilePage() {
   >(null);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
 
-  const loadProfile = useCallback(
-    async (showSpinner = true) => {
-      if (showSpinner) setLoading(true);
-      try {
-        const response = await fetch("/api/profile", { cache: "no-store" });
-        const data = (await response.json().catch(() => null)) as
-          | (ProfileData & { error?: string })
-          | null;
-        if (!response.ok || !data?.user) {
-          setError(data?.error ?? "Impossible de charger votre profil.");
-          return;
+  const applyProfile = useCallback(
+    (data: ProfileData) => {
+      setProfile(data);
+      setError(null);
+      setUser((current: AuthUser | null) => {
+        if (!current) return current;
+        if (
+          current.name === data.user.name &&
+          current.bio === data.user.bio &&
+          current.profileImageUrl === data.user.profileImageUrl
+        ) {
+          return current;
         }
-        setProfile(data);
-        setError(null);
-        setUser((current: AuthUser | null) =>
-          current
-            ? {
-                ...current,
-                name: data.user.name,
-                bio: data.user.bio,
-                profileImageUrl: data.user.profileImageUrl,
-              }
-            : current,
-        );
-      } catch {
-        setError("Impossible de charger votre profil. Vérifiez votre connexion.");
-      } finally {
-        if (showSpinner) setLoading(false);
-      }
+        return {
+          ...current,
+          name: data.user.name,
+          bio: data.user.bio,
+          profileImageUrl: data.user.profileImageUrl,
+        };
+      });
     },
     [setUser],
   );
 
+  const loadProfile = useCallback(
+    async (showSpinner = true, force = false) => {
+      const cached = readCache<ProfileData>(cacheKey);
+      if (!force && cached && isCacheFresh(cached, PROFILE_STALE_MS)) {
+        applyProfile(cached.data);
+        if (showSpinner) setLoading(false);
+        return;
+      }
+      if (showSpinner) setLoading(true);
+      const result = await revalidateCache<ProfileData>(cacheKey, "/api/profile");
+      if (result.ok) {
+        applyProfile(result.data);
+      } else if (result.cached) {
+        applyProfile(result.cached);
+      } else {
+        setError(result.error ?? "Impossible de charger votre profil.");
+      }
+      if (showSpinner) setLoading(false);
+    },
+    [cacheKey, applyProfile],
+  );
+
+  // Cache mémoire + ETag : le profil réapparaît instantanément au retour dans
+  // la page et n'est revalidé qu'après 60 s (réponse 304 sans corps si inchangé).
   useEffect(() => {
+    const entry = readCache<ProfileData>(cacheKey);
+    if (entry && isCacheFresh(entry, PROFILE_STALE_MS)) {
+      return;
+    }
+
     let cancelled = false;
-    fetch("/api/profile", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | (ProfileData & { error?: string })
-          | null;
-        if (cancelled) return;
-        if (!response.ok || !data?.user) {
-          setError(data?.error ?? "Impossible de charger votre profil.");
-          return;
-        }
-        setProfile(data);
+    void revalidateCache<ProfileData>(cacheKey, "/api/profile").then((result) => {
+      if (cancelled) return;
+      if (result.ok) {
+        applyProfile(result.data);
         setError(null);
-        setUser((current: AuthUser | null) =>
-          current
-            ? {
-                ...current,
-                name: data.user.name,
-                bio: data.user.bio,
-                profileImageUrl: data.user.profileImageUrl,
-              }
-            : current,
+      } else if (result.cached) {
+        applyProfile(result.cached);
+      } else if (result.status !== 401) {
+        setError(
+          result.error ??
+            "Impossible de charger le profil. Vérifiez votre connexion.",
         );
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError(
-            "Impossible de charger votre profil. Vérifiez votre connexion.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      }
+      setLoading(false);
+    });
+
     return () => {
       cancelled = true;
     };
-  }, [setUser]);
+  }, [cacheKey, applyProfile]);
 
   function applyUpdatedUser(updated: AuthUser) {
     setUser(updated);
-    setProfile((current) =>
-      current
-        ? {
-            ...current,
-            user: {
-              ...current.user,
-              name: updated.name,
-              bio: updated.bio,
-              profileImageUrl: updated.profileImageUrl,
-            },
-          }
-        : current,
-    );
+    if (!profile) return;
+    const next: ProfileData = {
+      ...profile,
+      user: {
+        ...profile.user,
+        name: updated.name,
+        bio: updated.bio,
+        profileImageUrl: updated.profileImageUrl,
+      },
+    };
+    writeCache<ProfileData>(cacheKey, next, null);
+    setProfile(next);
   }
 
   async function handleAvatarSelected(event: ChangeEvent<HTMLInputElement>) {
@@ -378,7 +422,7 @@ export function ProfilePage() {
         toast.error(data?.error ?? "Impossible de modifier l'abonnement.");
         return;
       }
-      await loadProfile(false);
+      await loadProfile(false, true);
     } catch {
       toast.error("Impossible de modifier l'abonnement.");
     } finally {
@@ -404,7 +448,7 @@ export function ProfilePage() {
           variant="outline"
           onClick={() => {
             setError(null);
-            void loadProfile();
+            void loadProfile(true, true);
           }}
         >
           <RefreshCw />
@@ -650,6 +694,8 @@ export function ProfilePage() {
                               <img
                                 src={business.profileImageUrl}
                                 alt={`Photo de profil de ${business.name}`}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -756,7 +802,7 @@ export function ProfilePage() {
         open={publishOpen}
         onOpenChange={setPublishOpen}
         onPublished={() => {
-          void loadProfile(false);
+          void loadProfile(false, true);
         }}
       />
 
@@ -799,6 +845,7 @@ export function ProfilePage() {
                 autoPlay
                 loop
                 playsInline
+                preload="metadata"
                 className="max-h-[62dvh] w-full bg-black object-contain"
               />
               <div className="space-y-3 p-4">

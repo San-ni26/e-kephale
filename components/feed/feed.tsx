@@ -12,28 +12,67 @@ import {
   RefreshCw,
   Share2,
   ShoppingBag,
+  Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/components/app-shell";
 import { CommentsSheet } from "@/components/feed/comments-sheet";
 import { PublishDialog } from "@/components/feed/publish-dialog";
 import { ReelSlide } from "@/components/feed/reel-slide";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
+import {
+  isCacheFresh,
+  readCache,
+  revalidateCache,
+  writeCache,
+  type RevalidateResult,
+} from "@/lib/client-cache";
 import { formatFcfa } from "@/lib/geo";
 import { formatCount, timeAgo } from "@/lib/format";
 import type { FeedReel } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+const FEED_STALE_MS = 45_000;
+const SOUND_MUTED_KEY = "ekephale:reels-muted";
+
+type FeedPayload = { reels: FeedReel[] };
+
+function persistMuted(value: boolean) {
+  try {
+    if (value) window.localStorage.setItem(SOUND_MUTED_KEY, "1");
+    else window.localStorage.removeItem(SOUND_MUTED_KEY);
+  } catch {
+    // Stockage indisponible (navigation privée) : la préférence reste en mémoire.
+  }
+}
+
 export function Feed() {
+  const { user } = useAuth();
+  const cacheKey = `feed:${user?.id ?? "anonymous"}`;
   const containerRef = useRef<HTMLDivElement>(null);
-  const [reels, setReels] = useState<FeedReel[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedFeed = readCache<FeedPayload>(cacheKey);
+  const [reels, setReels] = useState<FeedReel[]>(
+    () => cachedFeed?.data.reels ?? [],
+  );
+  const [loading, setLoading] = useState(() => !cachedFeed);
   const [error, setError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [muted, setMuted] = useState(true);
+  // Son activé par défaut : la lecture démarre avec le son si le navigateur
+  // l'autorise, sinon un repli muet propose « Activer le son ».
+  const [muted, setMuted] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem(SOUND_MUTED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [commentsReelId, setCommentsReelId] = useState<string | null>(null);
+  const reelsRef = useRef<FeedReel[]>(reels);
 
   const commentsReel = useMemo(
     () => reels.find((reel) => reel.id === commentsReelId) ?? null,
@@ -41,62 +80,64 @@ export function Feed() {
   );
   const activeReel = reels[activeIndex] ?? null;
 
-  const fetchReels = useCallback(async () => {
-    try {
-      const response = await fetch("/api/reels", { cache: "no-store" });
-      const data = (await response.json().catch(() => null)) as
-        | { reels?: FeedReel[]; error?: string }
-        | null;
-      if (!response.ok) {
-        if (response.status !== 401) {
-          setError(data?.error ?? "Impossible de charger le fil.");
-        }
-        return;
-      }
-      setReels(data?.reels ?? []);
-      setActiveIndex(0);
-    } catch {
-      setError("Impossible de charger le fil. Vérifiez votre connexion.");
-    } finally {
-      setLoading(false);
-    }
+  const applyReels = useCallback((next: FeedReel[]) => {
+    reelsRef.current = next;
+    setReels(next);
+    setActiveIndex((current) =>
+      next.length === 0 ? 0 : Math.min(current, next.length - 1),
+    );
   }, []);
+
+  const commitReels = useCallback(
+    (next: FeedReel[]) => {
+      reelsRef.current = next;
+      setReels(next);
+      writeCache<FeedPayload>(cacheKey, { reels: next }, null);
+    },
+    [cacheKey],
+  );
+
+  const applyResult = useCallback(
+    (result: RevalidateResult<FeedPayload>) => {
+      if (result.ok) {
+        applyReels(result.data.reels ?? []);
+        setError(null);
+      } else if (result.cached) {
+        applyReels(result.cached.reels ?? []);
+        setError(null);
+      } else if (result.status !== 401) {
+        setError(result.error ?? "Impossible de charger le fil.");
+      }
+      setLoading(false);
+    },
+    [applyReels],
+  );
+
+  // Cache mémoire + revalidation ETag : au retour dans l'accueil, le fil
+  // s'affiche immédiatement et aucune requête n'est faite s'il est récent.
+  useEffect(() => {
+    const entry = readCache<FeedPayload>(cacheKey);
+    if (entry && isCacheFresh(entry, FEED_STALE_MS)) {
+      return;
+    }
+
+    let cancelled = false;
+    void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
+      if (cancelled) return;
+      applyResult(result);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, applyResult]);
 
   const loadReels = useCallback(async () => {
     setLoading(true);
     setError(null);
-    await fetchReels();
-  }, [fetchReels]);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/reels", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { reels?: FeedReel[]; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!response.ok) {
-          if (response.status !== 401) {
-            setError(data?.error ?? "Impossible de charger le fil.");
-          }
-          return;
-        }
-        setReels(data?.reels ?? []);
-        setActiveIndex(0);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Impossible de charger le fil. Vérifiez votre connexion.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    const result = await revalidateCache<FeedPayload>(cacheKey, "/api/reels");
+    applyResult(result);
+  }, [cacheKey, applyResult]);
 
   // Track the reel currently visible in the snap container.
   useEffect(() => {
@@ -123,23 +164,41 @@ export function Feed() {
     return () => observer.disconnect();
   }, [reels.length, loading, error]);
 
+  const toggleMute = useCallback(() => {
+    setAutoplayBlocked(false);
+    setMuted((value) => {
+      const next = !value;
+      persistMuted(next);
+      return next;
+    });
+  }, []);
+
+  const enableSound = useCallback(() => {
+    persistMuted(false);
+    setAutoplayBlocked(false);
+    setMuted(false);
+  }, []);
+
+  const handleAutoplayBlocked = useCallback(() => {
+    setAutoplayBlocked(true);
+    setMuted(true);
+  }, []);
+
   const handleLike = useCallback(
     async (reelId: string) => {
-      const target = reels.find((reel) => reel.id === reelId);
+      const target = reelsRef.current.find((reel) => reel.id === reelId);
       if (!target) return;
       const nextLiked = !target.liked;
-
-      setReels((current) =>
-        current.map((reel) =>
-          reel.id === reelId
-            ? {
-                ...reel,
-                liked: nextLiked,
-                likeCount: Math.max(0, reel.likeCount + (nextLiked ? 1 : -1)),
-              }
-            : reel,
-        ),
+      const optimistic = reelsRef.current.map((reel) =>
+        reel.id === reelId
+          ? {
+              ...reel,
+              liked: nextLiked,
+              likeCount: Math.max(0, reel.likeCount + (nextLiked ? 1 : -1)),
+            }
+          : reel,
       );
+      commitReels(optimistic);
 
       try {
         const response = await fetch(`/api/reels/${reelId}/like`, {
@@ -150,47 +209,47 @@ export function Feed() {
           | null;
         if (!response.ok || !data) throw new Error("like failed");
 
-        setReels((current) =>
-          current.map((reel) =>
-            reel.id === reelId
-              ? {
-                  ...reel,
-                  liked: Boolean(data.liked),
-                  likeCount:
-                    typeof data.likeCount === "number"
-                      ? data.likeCount
-                      : reel.likeCount,
-                }
-              : reel,
-          ),
+        const confirmed = reelsRef.current.map((reel) =>
+          reel.id === reelId
+            ? {
+                ...reel,
+                liked: Boolean(data.liked),
+                likeCount:
+                  typeof data.likeCount === "number"
+                    ? data.likeCount
+                    : reel.likeCount,
+              }
+            : reel,
         );
+        commitReels(confirmed);
       } catch {
-        setReels((current) =>
-          current.map((reel) =>
-            reel.id === reelId
-              ? {
-                  ...reel,
-                  liked: target.liked,
-                  likeCount: target.likeCount,
-                }
-              : reel,
-          ),
+        const reverted = reelsRef.current.map((reel) =>
+          reel.id === reelId
+            ? {
+                ...reel,
+                liked: target.liked,
+                likeCount: target.likeCount,
+              }
+            : reel,
         );
+        commitReels(reverted);
         toast.error("Impossible d'enregistrer le like.");
       }
     },
-    [reels],
+    [commitReels],
   );
 
-  const handleCommentAdded = useCallback((reelId: string) => {
-    setReels((current) =>
-      current.map((reel) =>
+  const handleCommentAdded = useCallback(
+    (reelId: string) => {
+      const next = reelsRef.current.map((reel) =>
         reel.id === reelId
           ? { ...reel, commentCount: reel.commentCount + 1 }
           : reel,
-      ),
-    );
-  }, []);
+      );
+      commitReels(next);
+    },
+    [commitReels],
+  );
 
   async function handleShare(reel: FeedReel) {
     const text = reel.caption
@@ -216,7 +275,7 @@ export function Feed() {
   }
 
   function handlePublished(reel: FeedReel) {
-    setReels((current) => [reel, ...current]);
+    commitReels([reel, ...reelsRef.current]);
     setActiveIndex(0);
     requestAnimationFrame(() => {
       containerRef.current?.scrollTo({ top: 0, behavior: "auto" });
@@ -233,7 +292,12 @@ export function Feed() {
     <div className="flex h-full min-h-0 lg:justify-center lg:gap-8 lg:px-6 lg:py-3 xl:gap-12">
       {/* Vertical snap feed */}
       <section className="relative h-full w-full min-w-0 flex-1 lg:w-[min(420px,40vw)] lg:flex-none xl:w-[430px]">
-        <div className="relative h-full overflow-hidden bg-black lg:rounded-[2rem] lg:border lg:border-border/70 lg:shadow-2xl lg:shadow-black/10">
+        <div
+          className="relative h-full overflow-hidden bg-black lg:rounded-[2rem] lg:border lg:border-border/70 lg:shadow-2xl lg:shadow-black/10"
+          onPointerDownCapture={() => {
+            if (autoplayBlocked) enableSound();
+          }}
+        >
           {loading ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-white/70">
               <Loader2 className="size-6 animate-spin" />
@@ -280,10 +344,11 @@ export function Feed() {
                   key={reel.id}
                   reel={reel}
                   index={index}
-                  total={reels.length}
                   active={index === activeIndex}
+                  shouldLoad={Math.abs(index - activeIndex) <= 1}
                   muted={muted}
-                  onToggleMute={() => setMuted((value) => !value)}
+                  onToggleMute={toggleMute}
+                  onAutoplayBlocked={handleAutoplayBlocked}
                   onLike={handleLike}
                   onOpenComments={(target) => setCommentsReelId(target.id)}
                   onShare={handleShare}
@@ -291,6 +356,17 @@ export function Feed() {
                 />
               ))}
             </div>
+          )}
+
+          {!loading && !error && reels.length > 0 && autoplayBlocked && (
+            <button
+              type="button"
+              onClick={enableSound}
+              className="absolute left-1/2 top-[max(env(safe-area-inset-top),4.5rem)] z-30 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-black/85 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <Volume2 className="size-4" />
+              Activer le son
+            </button>
           )}
         </div>
       </section>

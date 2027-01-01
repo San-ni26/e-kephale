@@ -53,9 +53,14 @@ export async function GET(request: Request, { params }: RouteParams) {
     const headers = new Headers({
       "Content-Type": result.ContentType ?? reel.mimeType,
       "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=3600",
+      // Le fichier d'un reel ne change jamais : cache navigateur long pour
+      // éviter de retélécharger la vidéo à chaque lecture ou retour dans le fil.
+      "Cache-Control": "private, max-age=604800, immutable",
       "X-Content-Type-Options": "nosniff",
     });
+    if (result.ETag) {
+      headers.set("ETag", result.ETag);
+    }
     if (result.ContentLength !== undefined) {
       headers.set("Content-Length", String(result.ContentLength));
     }

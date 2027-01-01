@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BellRing,
@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/components/app-shell";
 import { CallLink, OrderCard } from "@/components/orders/order-card";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useRealtime } from "@/hooks/use-realtime";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,71 +44,57 @@ const DeliveryMap = dynamic(
   },
 );
 
-export function OrdersPage() {
-  const [orders, setOrders] = useState<OrderView[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const announcedRef = useRef<Set<string>>(new Set());
+interface OrdersPayload {
+  orders: OrderView[];
+}
 
-  useRealtime(() => setReloadKey((value) => value + 1));
+export function OrdersPage() {
+  const { user } = useAuth();
+  const ordersQuery = useCachedQuery<OrdersPayload>(
+    `orders:${user?.id ?? "anonymous"}`,
+    "/api/orders",
+    {
+      staleMs: 10_000,
+      fallbackError:
+        "Impossible de charger vos commandes. Vérifiez votre connexion.",
+    },
+  );
+  const orders = useMemo(
+    () => ordersQuery.data?.orders ?? [],
+    [ordersQuery.data],
+  );
+  const loading = ordersQuery.loading;
+  const error = ordersQuery.error;
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const announcedRef = useRef<Set<string>>(new Set());
+  const { revalidate } = ordersQuery;
+
+  useRealtime(() => {
+    void revalidate();
+  });
 
   useEffect(() => {
-    let cancelled = false;
+    for (const order of orders) {
+      if (order.status === "ARRIVED" && !announcedRef.current.has(order.id)) {
+        announcedRef.current.add(order.id);
+        toast.info(
+          `Votre livreur est arrivé pour la commande ${order.reference} !`,
+          { duration: 8000 },
+        );
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate?.([200, 100, 200]);
+        }
+      }
+    }
+  }, [orders]);
 
-    const load = () => {
-      fetch("/api/orders", { cache: "no-store" })
-        .then(async (response) => {
-          const data = (await response.json().catch(() => null)) as
-            | { orders?: OrderView[]; error?: string }
-            | null;
-          if (cancelled) return;
-          if (!response.ok) {
-            setError(data?.error ?? "Impossible de charger vos commandes.");
-            return;
-          }
-          const list = data?.orders ?? [];
-          setOrders(list);
-          setError(null);
-          for (const order of list) {
-            if (
-              order.status === "ARRIVED" &&
-              !announcedRef.current.has(order.id)
-            ) {
-              announcedRef.current.add(order.id);
-              toast.info(
-                `Votre livreur est arrivé pour la commande ${order.reference} !`,
-                { duration: 8000 },
-              );
-              if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-                navigator.vibrate?.([200, 100, 200]);
-              }
-            }
-          }
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setError(
-              "Impossible de charger vos commandes. Vérifiez votre connexion.",
-            );
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    };
-
-    void load();
-    // Repli si le flux SSE est indisponible (les événements mettent à jour immédiatement).
+  // Repli silencieux si le flux SSE est indisponible.
+  useEffect(() => {
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") void revalidate();
     }, 15_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [reloadKey]);
+    return () => window.clearInterval(interval);
+  }, [revalidate]);
 
   async function handleAction(
     orderId: string,
@@ -129,9 +117,12 @@ export function OrdersPage() {
         return;
       }
       const updated = data.order;
-      setOrders((current) =>
-        current.map((order) => (order.id === updated.id ? updated : order)),
-      );
+      ordersQuery.mutate((current) => ({
+        ...current,
+        orders: current.orders.map((order) =>
+          order.id === updated.id ? updated : order,
+        ),
+      }));
       toast.success(successMessage);
     } catch {
       toast.error("Action impossible. Vérifiez votre connexion.");
@@ -234,11 +225,7 @@ export function OrdersPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  setError(null);
-                  setLoading(true);
-                  setReloadKey((value) => value + 1);
-                }}
+                onClick={() => void ordersQuery.refresh()}
               >
                 <RefreshCw />
                 Réessayer

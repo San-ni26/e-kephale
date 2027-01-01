@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/components/app-shell";
 import { DeliveryRegisterForm } from "@/components/delivery/delivery-register-form";
 import { CallLink, OrderCard } from "@/components/orders/order-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useRealtime } from "@/hooks/use-realtime";
 import { requestCurrentPosition } from "@/lib/browser-geo";
 import { formatMessageTime } from "@/lib/format";
@@ -106,14 +108,52 @@ function totalLabel(order: OrderView): string {
     : formatFcfa(order.total);
 }
 
+interface DeliveryProfilePayload {
+  deliverer: DeliveryProfileView | null;
+}
+
+interface DeliveryOrdersPayload {
+  deliverer: DeliveryProfileView | null;
+  available: OrderView[];
+  mine: OrderView[];
+}
+
 export function DeliveryPage() {
-  const [checking, setChecking] = useState(true);
-  const [isDeliverer, setIsDeliverer] = useState(false);
-  const [profile, setProfile] = useState<DeliveryProfileView | null>(null);
-  const [available, setAvailable] = useState<OrderView[]>([]);
-  const [mine, setMine] = useState<OrderView[]>([]);
+  const { user } = useAuth();
+  const profileQuery = useCachedQuery<DeliveryProfilePayload>(
+    `delivery:profile:${user?.id ?? "anonymous"}`,
+    "/api/delivery/profile",
+    {
+      staleMs: 60_000,
+      fallbackError: "Impossible de charger votre profil livreur.",
+    },
+  );
+  const profile = profileQuery.data?.deliverer ?? null;
+  const isDeliverer = profile !== null;
+  const checking = profileQuery.loading;
+  const ordersQuery = useCachedQuery<DeliveryOrdersPayload>(
+    `delivery:orders:${user?.id ?? "anonymous"}`,
+    isDeliverer ? "/api/delivery/orders" : null,
+    {
+      enabled: isDeliverer,
+      staleMs: 10_000,
+      fallbackError:
+        "Impossible de charger les commandes. Vérifiez votre connexion.",
+    },
+  );
+  const available = useMemo(
+    () => ordersQuery.data?.available ?? [],
+    [ordersQuery.data],
+  );
+  const mine = useMemo(
+    () => ordersQuery.data?.mine ?? [],
+    [ordersQuery.data],
+  );
+  const error = ordersQuery.error;
+  const mutateOrders = ordersQuery.mutate;
+  const { revalidate: revalidateProfile } = profileQuery;
+  const { revalidate: revalidateOrders } = ordersQuery;
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [manualFees, setManualFees] = useState<Record<string, string>>({});
   const [courierPosition, setCourierPosition] = useState<Coordinates | null>(
@@ -122,93 +162,21 @@ export function DeliveryPage() {
   const [locationStatus, setLocationStatus] =
     useState<LocationStatus>("pending");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const latestPositionRef = useRef<Coordinates | null>(null);
 
-  useRealtime(() => setReloadKey((value) => value + 1));
+  useRealtime(() => {
+    void revalidateProfile();
+    if (isDeliverer) void revalidateOrders();
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/delivery/profile", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | { deliverer?: DeliveryProfileView | null; error?: string }
-          | null;
-        if (cancelled) return;
-        if (!response.ok) {
-          setError(data?.error ?? "Impossible de charger votre profil livreur.");
-          return;
-        }
-        if (data?.deliverer) {
-          setProfile(data.deliverer);
-          setIsDeliverer(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Impossible de charger votre profil livreur.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setChecking(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  // Repli silencieux si le flux SSE est indisponible.
   useEffect(() => {
     if (!isDeliverer) return;
-    let cancelled = false;
-
-    const load = () => {
-      fetch("/api/delivery/orders", { cache: "no-store" })
-        .then(async (response) => {
-          const data = (await response.json().catch(() => null)) as
-            | {
-                deliverer?: DeliveryProfileView | null;
-                available?: OrderView[];
-                mine?: OrderView[];
-                error?: string;
-                code?: string;
-              }
-            | null;
-          if (cancelled) return;
-          if (!response.ok) {
-            if (data?.code === "NOT_DELIVERER") {
-              setIsDeliverer(false);
-              return;
-            }
-            setError(data?.error ?? "Impossible de charger les commandes.");
-            return;
-          }
-          setError(null);
-          if (data?.deliverer) setProfile(data.deliverer);
-          setAvailable(data?.available ?? []);
-          setMine(data?.mine ?? []);
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setError(
-              "Impossible de charger les commandes. Vérifiez votre connexion.",
-            );
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setLoadingOrders(false);
-        });
-    };
-
-    void load();
-    // Repli si le flux SSE est indisponible (les événements mettent à jour immédiatement).
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") void revalidateOrders();
     }, 15_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [isDeliverer, reloadKey]);
+    return () => window.clearInterval(interval);
+  }, [isDeliverer, revalidateOrders]);
 
   // Géolocalisation continue : tri des commandes par proximité de la boutique
   // et partage de la position avec les clients / boutiques pendant les courses.
@@ -317,14 +285,22 @@ export function DeliveryPage() {
     [available, selectedOrderId],
   );
 
-  const replaceMine = useCallback((updated: OrderView) => {
-    setMine((current) => {
-      const exists = current.some((order) => order.id === updated.id);
-      return exists
-        ? current.map((order) => (order.id === updated.id ? updated : order))
-        : [updated, ...current];
-    });
-  }, []);
+  const replaceMine = useCallback(
+    (updated: OrderView) => {
+      mutateOrders((current) => {
+        const exists = current.mine.some((order) => order.id === updated.id);
+        return {
+          ...current,
+          mine: exists
+            ? current.mine.map((order) =>
+                order.id === updated.id ? updated : order,
+              )
+            : [updated, ...current.mine],
+        };
+      });
+    },
+    [mutateOrders],
+  );
 
   async function postStatus(
     order: OrderView,
@@ -377,7 +353,10 @@ export function DeliveryPage() {
       `Commande ${order.reference} prise en charge — dirigez-vous vers la boutique.`,
     );
     if (!updated) return;
-    setAvailable((current) => current.filter((item) => item.id !== order.id));
+    mutateOrders((current) => ({
+      ...current,
+      available: current.available.filter((item) => item.id !== order.id),
+    }));
     setSelectedOrderId(null);
     replaceMine(updated);
   }
@@ -429,8 +408,11 @@ export function DeliveryPage() {
       "Commande relâchée.",
     );
     if (updated) {
-      setMine((current) => current.filter((item) => item.id !== order.id));
-      setReloadKey((value) => value + 1);
+      mutateOrders((current) => ({
+        ...current,
+        mine: current.mine.filter((item) => item.id !== order.id),
+      }));
+      void revalidateOrders();
     }
   }
 
@@ -474,9 +456,7 @@ export function DeliveryPage() {
       <div className="h-full overflow-y-auto">
         <DeliveryRegisterForm
           onRegistered={(nextProfile) => {
-            setProfile(nextProfile);
-            setIsDeliverer(true);
-            setError(null);
+            profileQuery.mutate({ deliverer: nextProfile });
           }}
         />
       </div>
@@ -530,9 +510,10 @@ export function DeliveryPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
+              onClick={async () => {
                 setLoadingOrders(true);
-                setReloadKey((value) => value + 1);
+                await revalidateOrders();
+                setLoadingOrders(false);
               }}
               disabled={loadingOrders}
             >

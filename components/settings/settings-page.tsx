@@ -42,8 +42,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { writeCachedAuthUser } from "@/lib/auth-cache";
+import { updateCache } from "@/lib/client-cache";
 import { formatLongDate } from "@/lib/format";
-import type { AuthUser } from "@/lib/types";
+import type { AuthUser, ProfileData } from "@/lib/types";
 import {
   changePasswordSchema,
   firstIssueMessage,
@@ -122,11 +124,23 @@ function ProfileSection() {
         toast.error(data?.error ?? "Impossible d'enregistrer le profil.");
         return;
       }
-      setName(data.user.name ?? "");
-      setEmail(data.user.email);
-      setPhone(data.user.phone);
-      setBio(data.user.bio ?? "");
-      setUser(data.user);
+      const updated = data.user;
+      setName(updated.name ?? "");
+      setEmail(updated.email);
+      setPhone(updated.phone);
+      setBio(updated.bio ?? "");
+      setUser(updated);
+      updateCache<ProfileData>(`profile:${updated.id}`, (current) => ({
+        ...current,
+        user: {
+          ...current.user,
+          name: updated.name,
+          email: updated.email,
+          phone: updated.phone,
+          bio: updated.bio,
+          profileImageUrl: updated.profileImageUrl,
+        },
+      }));
       toast.success("Profil mis à jour.");
     } catch {
       toast.error("Impossible d'enregistrer le profil.");
@@ -632,6 +646,7 @@ export function SettingsPage() {
     } catch {
       // The cookie is cleared server-side; continue to the login screen anyway.
     }
+    writeCachedAuthUser(null);
     router.replace("/connexion");
     router.refresh();
   }

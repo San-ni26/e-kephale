@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { userProfileImageUrl } from "@/lib/user-images";
@@ -25,7 +26,7 @@ export interface FeedReel {
 }
 
 /** GET /api/reels — vertical feed with like state for the current user. */
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -83,8 +84,5 @@ export async function GET() {
       : null,
   }));
 
-  return NextResponse.json(
-    { reels: feed },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonWithEtag(request, { reels: feed });
 }

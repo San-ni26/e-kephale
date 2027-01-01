@@ -65,7 +65,7 @@ La CSP autorise dans `connect-src` / `img-src` l'origine de `NEXT_PUBLIC_S3_ENDP
 
 - Fenêtre glissante atomique en Redis via un script **Lua** (`ZREMRANGEBYSCORE` / `ZADD` / `ZCARD`).
 - Clé par utilisateur ou IP, limites configurables.
-- En cas d'indisponibilité de Redis : **fail-open** avec journalisation (pour ne pas provoquer de déni de service) — à surveiller via `/api/health`.
+- En cas d'indisponibilité de Redis : **fail-open** avec repli sur un compteur mémoire local par instance (pour ne pas provoquer de déni de service ni de latence) — à surveiller via `/api/health`.
 - Appliqué à la route d'upload présigné (`20 req/min/utilisateur`), à la création de commande, aux changements de statut et au proxy de routage (`120 req/min/utilisateur`).
 
 ## 6. Uploads S3 sécurisés (`app/api/uploads/presign/route.ts`)

@@ -1,6 +1,7 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { connection, NextResponse } from "next/server";
 
+import { imageCacheControl } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { imageContentTypeForKey } from "@/lib/image-upload";
 import { getPrisma } from "@/lib/prisma";
@@ -11,7 +12,7 @@ interface RouteParams {
 }
 
 /** GET /api/users/[id]/avatar — sert la photo de profil privée d'un utilisateur. */
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   await connection();
   const auth = await getAuthContext();
   if (!auth) {
@@ -50,7 +51,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
     const headers = new Headers({
       "Content-Type": result.ContentType ?? imageContentTypeForKey(user.profileImageKey),
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": imageCacheControl(request),
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
     });

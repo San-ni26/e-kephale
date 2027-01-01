@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -29,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useRealtime } from "@/hooks/use-realtime";
 import { addToCart } from "@/lib/cart-store";
 import { formatFcfa } from "@/lib/geo";
@@ -44,43 +45,26 @@ interface ProductResponse {
 export function ProductPage({ productId }: { productId: string }) {
   const id = productId;
   const router = useRouter();
-  const [data, setData] = useState<ProductResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const productQuery = useCachedQuery<ProductResponse>(
+    `product:${id}`,
+    `/api/products/${id}`,
+    {
+      staleMs: 60_000,
+      fallbackError:
+        "Impossible de charger le produit. Vérifiez votre connexion.",
+    },
+  );
+  const data = productQuery.data;
+  const loading = productQuery.loading;
+  const error = productQuery.error;
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const [chatLoading, setChatLoading] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const { revalidate } = productQuery;
 
-  useRealtime(() => setReloadKey((value) => value + 1));
-
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    fetch(`/api/products/${id}`, { cache: "no-store" })
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => null)) as
-          | ProductResponse
-          | null;
-        if (cancelled) return;
-        if (!response.ok || !payload?.product) {
-          setError(payload?.error ?? "Produit introuvable.");
-          return;
-        }
-        setData(payload);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Impossible de charger le produit. Vérifiez votre connexion.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, reloadKey]);
+  useRealtime(() => {
+    void revalidate();
+  });
 
   function handleAdd(redirect: boolean) {
     if (!data) return;
@@ -149,11 +133,7 @@ export function ProductPage({ productId }: { productId: string }) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => {
-              setError(null);
-              setLoading(true);
-              setReloadKey((value) => value + 1);
-            }}
+            onClick={() => void productQuery.refresh()}
           >
             <RefreshCw />
             Réessayer
@@ -228,6 +208,7 @@ export function ProductPage({ productId }: { productId: string }) {
                   <img
                     src={images[activeImageIndex]}
                     alt={`${product.name} — image ${activeImageIndex + 1}`}
+                    decoding="async"
                     className="h-full w-full object-contain"
                   />
                 </div>
@@ -250,6 +231,8 @@ export function ProductPage({ productId }: { productId: string }) {
                         <img
                           src={url}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       </button>

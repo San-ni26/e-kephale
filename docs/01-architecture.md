@@ -41,10 +41,10 @@ e-Kephale est une application web progressive (PWA) construite avec **Next.js 16
 | --- | --- |
 | `lib/env.ts` | Validation Zod des variables d'environnement serveur |
 | `lib/prisma.ts` | Client Prisma 7 + adaptateur PostgreSQL (singleton paresseux) |
-| `lib/redis.ts` | Client Redis (ioredis) paresseux |
+| `lib/redis.ts` | Client Redis (ioredis) paresseux, échec immédiat si absent, healthcheck borné |
 | `lib/s3.ts` | Client S3/MinIO, URLs présignées, healthcheck |
 | `lib/security.ts` | Hachage bcrypt, jetons, comparaison constante, hachage SHA-256 |
-| `lib/rate-limit.ts` | Rate limiting Redis (fenêtre glissante atomique en Lua) |
+| `lib/rate-limit.ts` | Rate limiting Redis (fenêtre glissante atomique en Lua) avec repli mémoire par instance |
 | `lib/audit.ts` | Écriture de journaux d'audit |
 | `lib/auth.ts` | Fondations de sessions (cookies HttpOnly, jetons hachés) |
 | `lib/geo.ts` | Distance Haversine, frais de livraison automatiques, formatage FCFA/km |
@@ -56,6 +56,10 @@ e-Kephale est une application web progressive (PWA) construite avec **Next.js 16
 | `lib/mali-geo.ts` | Données géographiques du Mali embarquées (frontière, régions, villes, réseau routier OSM par classe, emprises urbaines, quartiers, fleuves, bornes) — conservées pour le fond local |
 | `components/map/activity-map-container.tsx` | Conteneur Leaflet compatible React Activity (routes masquées/réaffichées sans recréer la carte) |
 | `lib/routing.ts` | Client OSRM côté serveur, cache Redis, repli en ligne directe, formatage distance/durée |
+| `lib/api-cache.ts` | Réponses JSON avec `ETag` / `304 Not Modified` et cache navigateur des images (`imageCacheControl`) |
+| `lib/client-cache.ts` | Cache client en mémoire (stale-while-revalidate + ETag) partagé entre les écrans |
+| `lib/auth-cache.ts` | Session utilisateur en cache par onglet, revalidée avec `If-None-Match` |
+| `hooks/use-cached-query.ts` | Hook générique de requête JSON mise en cache (revalidation silencieuse, `refresh`, `mutate`) |
 
 ### Services externes
 
