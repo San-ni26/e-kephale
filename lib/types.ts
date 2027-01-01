@@ -269,6 +269,14 @@ export interface CommerceBusinessDetail {
 export interface ConversationParticipant {
   id: string;
   name: string;
+  phone?: string | null;
+}
+
+/** Compte utilisateur trouvé lors d'une recherche par numéro de téléphone. */
+export interface UserSearchResult {
+  id: string;
+  name: string;
+  phone: string;
 }
 
 export type MessageKind = "TEXT" | "IMAGE" | "VIDEO" | "AUDIO";

@@ -8,6 +8,7 @@ import {
   computeAutomaticDeliveryFee,
   haversineKm,
 } from "@/lib/geo";
+import { notifyNewOrder } from "@/lib/notifications";
 import {
   getDelivererContext,
   orderInclude,
@@ -217,6 +218,19 @@ export async function POST(request: Request) {
         deliveryBilling: business.deliveryBilling,
       },
     });
+
+    // Notification au propriétaire de la boutique.
+    if (business.ownerId) {
+      await notifyNewOrder({
+        businessOwnerId: business.ownerId,
+        orderReference: reference,
+        orderId: created.id,
+        customerName: auth.user.name ?? "Client",
+        total,
+      }).catch((error: Error) => {
+        console.error("[orders] notification failed:", error.message);
+      });
+    }
 
     await publishRealtime(
       [

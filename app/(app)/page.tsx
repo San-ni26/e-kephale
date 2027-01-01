@@ -7,7 +7,6 @@ export const metadata: Metadata = {
 };
 
 // Shell authentifié côté client : le segment est volontairement absent du rendu SSR.
-export const instant = false;
 
 export default function HomePage() {
   return <Feed />;

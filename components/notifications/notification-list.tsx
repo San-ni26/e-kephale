@@ -1,0 +1,243 @@
+"use client";
+
+import {
+  Bell,
+  MessageSquare,
+  Package,
+  Heart,
+  MessageCircle,
+  UserPlus,
+  Truck,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  data?: Record<string, unknown>;
+  isRead: boolean;
+  createdAt: string;
+}
+
+interface NotificationListProps {
+  onClose: () => void;
+  onMarkAllRead: () => void;
+}
+
+const NOTIFICATION_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  NEW_MESSAGE: MessageSquare,
+  NEW_ORDER: Package,
+  ORDER_STATUS: Package,
+  DELIVERY_ASSIGNED: Truck,
+  DELIVERY_ARRIVED: Truck,
+  NEW_FOLLOWER: UserPlus,
+  REEL_LIKE: Heart,
+  REEL_COMMENT: MessageCircle,
+};
+
+/**
+ * Liste déroulante des notifications de l'utilisateur.
+ */
+export function NotificationList({ onClose, onMarkAllRead }: NotificationListProps) {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const router = useRouter();
+
+  const loadNotifications = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch("/api/notifications?limit=20");
+      if (!res.ok) throw new Error("Failed to load notifications");
+      const data = await res.json();
+      setNotifications(data.notifications ?? []);
+    } catch (error) {
+      console.error("[notifications] load failed:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadNotifications();
+  }, []);
+
+  const handleNotificationClick = async (notification: Notification) => {
+    // Marquer comme lue.
+    if (!notification.isRead) {
+      try {
+        await fetch(`/api/notifications/${notification.id}/read`, {
+          method: "POST",
+        });
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)),
+        );
+      } catch (error) {
+        console.error("[notifications] mark read failed:", error);
+      }
+    }
+
+    // Navigation selon le type.
+    const data = notification.data;
+    switch (notification.type) {
+      case "NEW_MESSAGE":
+        if (data?.conversationId) {
+          router.push(`/messages?conversation=${data.conversationId}`);
+        } else {
+          router.push("/messages");
+        }
+        break;
+      case "NEW_ORDER":
+      case "ORDER_STATUS":
+      case "DELIVERY_ASSIGNED":
+      case "DELIVERY_ARRIVED":
+        if (data?.orderId) {
+          router.push(`/commandes?order=${data.orderId}`);
+        } else {
+          router.push("/commandes");
+        }
+        break;
+      case "NEW_FOLLOWER":
+        if (data?.followerId) {
+          router.push(`/profil?user=${data.followerId}`);
+        } else {
+          router.push("/profil");
+        }
+        break;
+      case "REEL_LIKE":
+      case "REEL_COMMENT":
+        if (data?.reelId) {
+          router.push(`/?reel=${data.reelId}`);
+        } else {
+          router.push("/");
+        }
+        break;
+      default:
+        break;
+    }
+
+    onClose();
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      setMarkingAllRead(true);
+      await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark_all_read" }),
+      });
+      setNotifications((prev) =>
+        prev.map((n) => ({ ...n, isRead: true, readAt: new Date().toISOString() })),
+      );
+      onMarkAllRead();
+    } catch (error) {
+      console.error("[notifications] mark all read failed:", error);
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
+  const formatRelativeTime = (date: string) => {
+    const now = Date.now();
+    const then = new Date(date).getTime();
+    const seconds = Math.floor((now - then) / 1000);
+
+    if (seconds < 60) return "À l'instant";
+    if (seconds < 3600) return `Il y a ${Math.floor(seconds / 60)} min`;
+    if (seconds < 86400) return `Il y a ${Math.floor(seconds / 3600)} h`;
+    if (seconds < 604800) return `Il y a ${Math.floor(seconds / 86400)} j`;
+    return new Date(date).toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "short",
+    });
+  };
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <h3 className="text-base font-semibold">Notifications</h3>
+        {unreadCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleMarkAllRead}
+            disabled={markingAllRead}
+          >
+            Tout marquer comme lu
+          </Button>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      ) : notifications.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
+          <Bell className="size-12 opacity-20" />
+          <p className="text-sm">Aucune notification</p>
+        </div>
+      ) : (
+        <ScrollArea className="max-h-[400px]">
+          <div className="divide-y">
+            {notifications.map((notification) => {
+              const IconComponent = NOTIFICATION_ICONS[notification.type] ?? Bell;
+              return (
+                <button
+                  key={notification.id}
+                  onClick={() => void handleNotificationClick(notification)}
+                  className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-accent ${
+                    !notification.isRead ? "bg-primary/5" : ""
+                  }`}
+                >
+                  <div className="flex-shrink-0 pt-0.5">
+                    <div
+                      className={`flex size-10 items-center justify-center rounded-full ${
+                        !notification.isRead ? "bg-primary/10" : "bg-muted"
+                      }`}
+                    >
+                      <IconComponent
+                        className={`size-5 ${
+                          !notification.isRead ? "text-primary" : "text-muted-foreground"
+                        }`}
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p
+                        className={`text-sm ${
+                          !notification.isRead ? "font-semibold" : "font-medium"
+                        }`}
+                      >
+                        {notification.title}
+                      </p>
+                      {!notification.isRead && (
+                        <span className="size-2 flex-shrink-0 rounded-full bg-blue-500" />
+                      )}
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
+                      {notification.message}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {formatRelativeTime(notification.createdAt)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </ScrollArea>
+      )}
+    </div>
+  );
+}

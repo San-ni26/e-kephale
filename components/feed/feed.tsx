@@ -29,6 +29,9 @@ import {
   writeCache,
   type RevalidateResult,
 } from "@/lib/client-cache";
+import { readIDBCache, writeIDBCache } from "@/lib/indexed-db-cache";
+import { videoPreloader } from "@/lib/video-preloader";
+import { useRealtimeReels } from "@/hooks/use-realtime-db";
 import { formatFcfa } from "@/lib/geo";
 import { formatCount, timeAgo } from "@/lib/format";
 import type { FeedReel } from "@/lib/types";
@@ -86,6 +89,15 @@ export function Feed() {
     setActiveIndex((current) =>
       next.length === 0 ? 0 : Math.min(current, next.length - 1),
     );
+
+    // Précharger les 3 premières vidéos
+    if (next.length > 0) {
+      next.slice(0, 3).forEach((reel, index) => {
+        if (reel.videoUrl) {
+          videoPreloader.preload(reel.videoUrl, index); // Priority: 0, 1, 2
+        }
+      });
+    }
   }, []);
 
   const commitReels = useCallback(
@@ -93,6 +105,9 @@ export function Feed() {
       reelsRef.current = next;
       setReels(next);
       writeCache<FeedPayload>(cacheKey, { reels: next }, null);
+      
+      // Sauvegarder aussi dans IndexedDB pour persistance
+      void writeIDBCache(cacheKey, { reels: next }, null, 86400000); // 24h
     },
     [cacheKey],
   );
@@ -113,24 +128,37 @@ export function Feed() {
     [applyReels],
   );
 
-  // Cache mémoire + revalidation ETag : au retour dans l'accueil, le fil
-  // s'affiche immédiatement et aucune requête n'est faite s'il est récent.
+  // Cache mémoire + IndexedDB + revalidation ETag : au retour dans l'accueil,
+  // le fil s'affiche immédiatement depuis le cache persistant.
   useEffect(() => {
+    // Essayer d'abord le cache mémoire
     const entry = readCache<FeedPayload>(cacheKey);
     if (entry && isCacheFresh(entry, FEED_STALE_MS)) {
       return;
     }
 
     let cancelled = false;
-    void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
+
+    // Essayer IndexedDB pour un chargement instantané
+    void readIDBCache<FeedPayload>(cacheKey).then((idbEntry) => {
       if (cancelled) return;
-      applyResult(result);
+      
+      if (idbEntry && idbEntry.data.reels) {
+        applyReels(idbEntry.data.reels);
+        setLoading(false);
+      }
+
+      // Revalider en arrière-plan
+      void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
+        if (cancelled) return;
+        applyResult(result);
+      });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, applyResult]);
+  }, [cacheKey, applyResult, applyReels]);
 
   const loadReels = useCallback(async () => {
     setLoading(true);
@@ -139,7 +167,18 @@ export function Feed() {
     applyResult(result);
   }, [cacheKey, applyResult]);
 
-  // Track the reel currently visible in the snap container.
+  // Écouter les mises à jour temps réel des reels
+  useRealtimeReels(() => {
+    // Un reel a changé (nouveau like, nouveau commentaire, nouveau reel)
+    // Recharger en arrière-plan sans spinner
+    void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
+      if (result.ok) {
+        applyReels(result.data.reels ?? []);
+      }
+    });
+  });
+
+  // Track the reel currently visible and preload the next ones.
   useEffect(() => {
     const root = containerRef.current;
     if (!root || loading || error || reels.length === 0) return;
@@ -155,6 +194,14 @@ export function Feed() {
               (entry.target as HTMLElement).dataset.reelIndex ?? "0",
             );
             setActiveIndex(index);
+
+            // Précharger les 2 vidéos suivantes
+            const nextReels = reels.slice(index + 1, index + 3);
+            nextReels.forEach((reel, offset) => {
+              if (reel.videoUrl) {
+                videoPreloader.preload(reel.videoUrl, offset);
+              }
+            });
           }
         }
       },
@@ -162,7 +209,7 @@ export function Feed() {
     );
     slides.forEach((slide) => observer.observe(slide));
     return () => observer.disconnect();
-  }, [reels.length, loading, error]);
+  }, [reels.length, loading, error, reels]);
 
   const toggleMute = useCallback(() => {
     setAutoplayBlocked(false);

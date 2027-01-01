@@ -3,24 +3,31 @@
 import { useEffect } from "react";
 
 /**
- * Registers the e-Kephale service worker (production only) so the app is
- * installable and can serve an offline fallback page.
+ * Registers the e-Kephale service worker so the app is installable,
+ * can receive push notifications, and serve an offline fallback page.
  */
 export function PwaRegister() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") return;
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 
-    const register = () => {
-      navigator.serviceWorker
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
-        .catch((error) => {
-          console.error("[pwa] service worker registration failed:", error);
-        });
+    const register = async () => {
+      try {
+        const registration = await navigator.serviceWorker.register(
+          "/service-worker.js",
+          { scope: "/", updateViaCache: "none" }
+        );
+        console.log("[PWA] Service worker registered:", registration.scope);
+      } catch (error) {
+        console.error("[PWA] Service worker registration failed:", error);
+      }
     };
 
-    window.addEventListener("load", register);
-    return () => window.removeEventListener("load", register);
+    // Enregistrer dès le chargement en développement et production
+    if (document.readyState === "complete") {
+      void register();
+    } else {
+      window.addEventListener("load", () => void register());
+    }
   }, []);
 
   return null;

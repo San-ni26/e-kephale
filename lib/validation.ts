@@ -16,6 +16,21 @@ export function isEmailIdentifier(identifier: string): boolean {
 }
 
 /**
+ * Extrait les chiffres significatifs d'une recherche par numéro de téléphone.
+ * Retourne `null` si la saisie n'est pas un numéro ou contient moins de
+ * 7 chiffres. Les séparateurs sont ignorés et le préfixe `00` est retiré.
+ */
+export function phoneSearchDigits(query: string): string | null {
+  const trimmed = query.trim();
+  if (!/^[+\d\s().-]+$/.test(trimmed)) return null;
+
+  let queryDigits = trimmed.replace(/\D/g, "");
+  if (queryDigits.length < 7) return null;
+  if (queryDigits.startsWith("00")) queryDigits = queryDigits.slice(2);
+  return queryDigits;
+}
+
+/**
  * Indique si une recherche saisie correspond à un numéro de téléphone.
  * Accepte un numéro complet ou local (au moins 7 chiffres), avec ou sans
  * indicatif, espaces ou séparateurs : « 70 00 00 04 » correspond à
@@ -26,13 +41,8 @@ export function phoneMatchesQuery(
   query: string,
 ): boolean {
   if (!phone) return false;
-  const trimmed = query.trim();
-  if (!/^[+\d\s().-]+$/.test(trimmed)) return false;
-
-  let queryDigits = trimmed.replace(/\D/g, "");
-  if (queryDigits.length < 7) return false;
-  if (queryDigits.startsWith("00")) queryDigits = queryDigits.slice(2);
-
+  const queryDigits = phoneSearchDigits(query);
+  if (!queryDigits) return false;
   return phone.replace(/\D/g, "").endsWith(queryDigits);
 }
 
@@ -135,9 +145,15 @@ export const messageSchema = z.object({
     .max(2000, "Le message est trop long (2000 caractères max)."),
 });
 
-export const conversationCreateSchema = z.object({
-  businessId: z.string().min(1).max(64),
-});
+export const conversationCreateSchema = z
+  .object({
+    businessId: z.string().min(1).max(64).optional(),
+    userId: z.string().min(1).max(64).optional(),
+  })
+  .refine(
+    (value) => Boolean(value.businessId) !== Boolean(value.userId),
+    { message: "Indiquez un commerce ou un utilisateur." },
+  );
 
 // ── Commerce, produits, livreurs et commandes ────────────────────────────────
 

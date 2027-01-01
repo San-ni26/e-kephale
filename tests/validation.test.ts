@@ -3,12 +3,14 @@ import { test } from "node:test";
 
 import {
   businessCreateSchema,
+  conversationCreateSchema,
   emailSchema,
   isEmailIdentifier,
   isValidPhone,
   normalizePhone,
   passwordSchema,
   phoneMatchesQuery,
+  phoneSearchDigits,
   phoneSchema,
   productCreateSchema,
   registerSchema,
@@ -24,6 +26,15 @@ test("isValidPhone : format international uniquement", () => {
   assert.equal(isValidPhone("+22370000001"), true);
   assert.equal(isValidPhone("70000001"), false);
   assert.equal(isValidPhone("+223"), false);
+});
+
+test("phoneSearchDigits : extrait le suffixe numérique exploitable", () => {
+  assert.equal(phoneSearchDigits("70 00 00 04"), "70000004");
+  assert.equal(phoneSearchDigits("+223 70 00 00 04"), "22370000004");
+  assert.equal(phoneSearchDigits("00223 70 00 00 04"), "22370000004");
+  assert.equal(phoneSearchDigits("700000"), null);
+  assert.equal(phoneSearchDigits("Café"), null);
+  assert.equal(phoneSearchDigits(""), null);
 });
 
 test("phoneMatchesQuery : recherche par numéro complet (7 chiffres min.)", () => {
@@ -109,6 +120,23 @@ test("businessCreateSchema : coordonnées bornées", () => {
   );
   assert.equal(
     businessCreateSchema.safeParse({ ...base, longitude: -180.1 }).success,
+    false,
+  );
+});
+
+test("conversationCreateSchema : commerce ou utilisateur, jamais les deux", () => {
+  assert.equal(
+    conversationCreateSchema.safeParse({ businessId: "biz_1" }).success,
+    true,
+  );
+  assert.equal(
+    conversationCreateSchema.safeParse({ userId: "user_1" }).success,
+    true,
+  );
+  assert.equal(conversationCreateSchema.safeParse({}).success, false);
+  assert.equal(
+    conversationCreateSchema.safeParse({ businessId: "biz_1", userId: "user_1" })
+      .success,
     false,
   );
 });

@@ -3,6 +3,7 @@ import { connection, NextResponse } from "next/server";
 import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { toChatMessage } from "@/lib/message-view";
+import { notifyNewMessage } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { publishRealtime, userChannel } from "@/lib/realtime";
@@ -46,7 +47,7 @@ export async function GET(request: Request, { params }: RouteParams) {
         },
       },
       participants: {
-        include: { user: { select: { id: true, name: true } } },
+        include: { user: { select: { id: true, name: true, phone: true } } },
       },
     },
   });
@@ -82,7 +83,11 @@ export async function GET(request: Request, { params }: RouteParams) {
         : null,
       isBusinessOwner: conversation.business?.ownerId === auth.user.id,
       other: other
-        ? { id: other.user.id, name: other.user.name ?? "Utilisateur" }
+        ? {
+            id: other.user.id,
+            name: other.user.name ?? "Utilisateur",
+            phone: other.user.phone ?? null,
+          }
         : null,
     },
     messages: messages.map((message) => toChatMessage(message, auth.user.id)),
@@ -161,6 +166,24 @@ export async function POST(request: Request, { params }: RouteParams) {
       data: { lastReadAt: now },
     }),
   ]);
+
+  // Envoi des notifications aux autres participants.
+  const otherParticipants = participants.filter(
+    (participant) => participant.userId !== auth.user.id,
+  );
+  const senderName = auth.user.name ?? "Un utilisateur";
+  const preview = parsed.data.content.substring(0, 100);
+
+  await Promise.allSettled(
+    otherParticipants.map((participant) =>
+      notifyNewMessage({
+        recipientId: participant.userId,
+        senderName,
+        conversationId: id,
+        preview,
+      }),
+    ),
+  );
 
   await publishRealtime(
     participants.map((participant) => userChannel(participant.userId)),

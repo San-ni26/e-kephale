@@ -7,6 +7,10 @@ import { PwaRegister } from "@/components/pwa-register";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { initializeServices } from "@/lib/init";
+
+// Initialiser les services au chargement du module
+initializeServices();
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

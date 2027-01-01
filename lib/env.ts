@@ -38,6 +38,11 @@ const serverEnvSchema = z.object({
   // Routage OSRM (proxy serveur, sans clé)
   OSRM_BASE_URL: z.string().url().default("https://router.project-osrm.org"),
   OSRM_TIMEOUT_MS: z.coerce.number().int().min(500).max(15000).default(5000),
+
+  // Web Push Notifications (VAPID)
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z.string().min(1).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

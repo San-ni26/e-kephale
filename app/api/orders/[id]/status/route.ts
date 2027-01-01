@@ -4,6 +4,11 @@ import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import type { OrderStatus, Prisma } from "@/lib/generated/prisma/client";
 import {
+  notifyDeliveryAssigned,
+  notifyDeliveryArrived,
+  notifyOrderStatus,
+} from "@/lib/notifications";
+import {
   getDelivererContext,
   orderInclude,
   toOrderView,
@@ -328,6 +333,59 @@ export async function POST(request: Request, { params }: RouteParams) {
     userAgent: request.headers.get("user-agent"),
     metadata: { reference: order.reference },
   });
+
+  // Envoi des notifications selon l'action.
+  const statusLabels: Record<string, string> = {
+    ACCEPTED: "Acceptée",
+    AT_BUSINESS: "Livreur en route vers la boutique",
+    IN_TRANSIT: "En livraison",
+    ARRIVED: "Livreur arrivé",
+    DELIVERED: "Livrée",
+    COMPLETED: "Terminée",
+    CANCELLED: "Annulée",
+  };
+
+  if (data.action === "accept" && updated.delivererId) {
+    // Notifier le livreur de l'assignation.
+    await notifyDeliveryAssigned({
+      delivererId: updated.delivererId,
+      orderReference: updated.reference,
+      orderId: updated.id,
+      businessName: updated.business.name,
+    }).catch((error: Error) => {
+      console.error("[orders] notification failed:", error.message);
+    });
+  }
+
+  if (data.action === "arrive") {
+    // Notifier le client de l'arrivée du livreur.
+    const delivererName = updated.deliverer?.name ?? "Le livreur";
+    await notifyDeliveryArrived({
+      customerId: updated.customerId,
+      orderReference: updated.reference,
+      orderId: updated.id,
+      delivererName,
+    }).catch((error: Error) => {
+      console.error("[orders] notification failed:", error.message);
+    });
+  }
+
+  // Notifier le client des changements de statut (sauf annulation par lui-même).
+  const shouldNotifyCustomer =
+    data.action !== "cancel" ||
+    (data.action === "cancel" && auth.user.id !== updated.customerId);
+
+  if (shouldNotifyCustomer && updated.status !== order.status) {
+    await notifyOrderStatus({
+      customerId: updated.customerId,
+      orderReference: updated.reference,
+      orderId: updated.id,
+      status: updated.status,
+      statusLabel: statusLabels[updated.status] ?? updated.status,
+    }).catch((error: Error) => {
+      console.error("[orders] notification failed:", error.message);
+    });
+  }
 
   await publishRealtime(
     [

@@ -57,8 +57,9 @@ import type {
   ConversationSummary,
   ConversationThreadInfo,
   MessageKind,
+  UserSearchResult,
 } from "@/lib/types";
-import { phoneMatchesQuery } from "@/lib/validation";
+import { phoneMatchesQuery, phoneSearchDigits } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
 function messageKindLabel(kind?: MessageKind | null): string {
@@ -104,6 +105,10 @@ function conversationTitle(conversation: {
 
 type InboxScope = "personal" | "business";
 
+interface UserSearchPayload {
+  users: UserSearchResult[];
+}
+
 function NewConversationDialog({
   open,
   onOpenChange,
@@ -128,13 +133,62 @@ function NewConversationDialog({
   const [startError, setStartError] = useState<string | null>(null);
   const error = startError ?? businessesQuery.error;
   const [query, setQuery] = useState("");
-  const [startingId, setStartingId] = useState<string | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [startingKey, setStartingKey] = useState<string | null>(null);
+
+  const phoneDigits = phoneSearchDigits(query);
+  const trimmedQuery = query.trim();
+  const phoneTooShort =
+    !phoneDigits &&
+    trimmedQuery.length > 0 &&
+    /^[+\d\s().-]+$/.test(trimmedQuery);
+
+  useEffect(() => {
+    if (!open) return;
+    const digits = phoneSearchDigits(query);
+    const timer = window.setTimeout(
+      () => setDebouncedQuery(digits ? query.trim() : ""),
+      digits ? 250 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [open, query]);
+
+  // On envoie la saisie brute au serveur (qui applique la même normalisation)
+  // pour que « 00 00 00 4 » ne soit pas tronqué en un suffixe trop court.
+  const debouncedPhoneDigits = phoneSearchDigits(debouncedQuery);
+  const usersQuery = useCachedQuery<UserSearchPayload>(
+    `user-search:${debouncedPhoneDigits ?? "none"}`,
+    open && debouncedPhoneDigits
+      ? `/api/users/search?q=${encodeURIComponent(debouncedQuery)}`
+      : null,
+    {
+      enabled: open && Boolean(debouncedPhoneDigits),
+      staleMs: 60_000,
+      fallbackError: "Impossible de rechercher les utilisateurs.",
+    },
+  );
+
+  const searchedUsers = useMemo(() => {
+    if (!phoneDigits) return [];
+    const users = usersQuery.data?.users ?? [];
+    return users.filter((candidate) =>
+      phoneMatchesQuery(candidate.phone, query),
+    );
+  }, [phoneDigits, query, usersQuery.data]);
+  const usersLoading = Boolean(phoneDigits) && (
+    usersQuery.loading || debouncedPhoneDigits !== phoneDigits
+  );
+  const userSearchError =
+    phoneDigits && debouncedPhoneDigits === phoneDigits
+      ? usersQuery.error
+      : null;
 
   function handleOpenChange(next: boolean) {
     if (!next) {
       setStartError(null);
       setQuery("");
-      setStartingId(null);
+      setDebouncedQuery("");
+      setStartingKey(null);
     }
     onOpenChange(next);
   }
@@ -152,15 +206,18 @@ function NewConversationDialog({
     );
   }, [contactable, query]);
 
-  async function handleStart(business: Business) {
-    if (startingId) return;
-    setStartingId(business.id);
+  async function startConversation(
+    body: { businessId?: string; userId?: string },
+    key: string,
+  ) {
+    if (startingKey) return;
+    setStartingKey(key);
     setStartError(null);
     try {
       const response = await fetch("/api/conversations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessId: business.id }),
+        body: JSON.stringify(body),
       });
       const data = (await response.json().catch(() => null)) as
         | { conversation?: { id: string }; error?: string }
@@ -174,7 +231,7 @@ function NewConversationDialog({
     } catch {
       setStartError("Impossible de démarrer la discussion.");
     } finally {
-      setStartingId(null);
+      setStartingKey(null);
     }
   }
 
@@ -184,7 +241,8 @@ function NewConversationDialog({
         <DialogHeader className="border-b border-border/60 px-5 pb-4 pt-5">
           <DialogTitle>Nouvelle discussion</DialogTitle>
           <DialogDescription>
-            Choisissez un commerce pour lui écrire directement.
+            Choisissez un commerce ou recherchez un compte utilisateur par son
+            numéro de téléphone.
           </DialogDescription>
         </DialogHeader>
 
@@ -194,9 +252,9 @@ function NewConversationDialog({
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Nom, quartier ou numéro complet…"
+              placeholder="Nom du commerce ou numéro de téléphone…"
               className="pl-9"
-              aria-label="Rechercher un commerce par nom ou numéro de téléphone"
+              aria-label="Rechercher un commerce par nom ou un utilisateur par numéro de téléphone"
             />
           </div>
         </div>
@@ -210,51 +268,139 @@ function NewConversationDialog({
               <Loader2 className="size-4 animate-spin" />
               Chargement des commerces…
             </div>
-          ) : filtered.length === 0 ? (
-            <div className="flex h-32 flex-col items-center justify-center gap-2 px-6 text-center">
-              <Store className="size-5 text-muted-foreground" />
-              <p className="text-xs text-muted-foreground">
-                {contactable.length === 0
-                  ? "Aucun commerce à contacter pour le moment."
-                  : "Aucun commerce ne correspond à votre recherche."}
-              </p>
-            </div>
           ) : (
-            <ul className="space-y-0.5">
-              {filtered.map((business) => (
-                <li key={business.id}>
-                  <button
-                    type="button"
-                    onClick={() => void handleStart(business)}
-                    disabled={startingId !== null}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
-                      {getInitials(business.name)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {business.name}
-                      </span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
-                        {formatCategory(business.category)}
-                        {business.address ? ` · ${business.address}` : ""}
-                      </span>
-                      {business.phone && (
-                        <span className="block truncate text-[11px] text-muted-foreground">
-                          {business.phone}
-                        </span>
-                      )}
-                    </span>
-                    {startingId === business.id ? (
-                      <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-                    ) : (
-                      <MessageCircle className="size-4 shrink-0 text-muted-foreground" />
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-3">
+              {phoneTooShort && (
+                <p className="px-3 py-2 text-xs text-muted-foreground">
+                  Saisissez au moins 7 chiffres pour rechercher un compte
+                  utilisateur par téléphone.
+                </p>
+              )}
+
+              {phoneDigits && (
+                <section aria-label="Comptes utilisateurs">
+                  <p className="px-3 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Comptes utilisateurs
+                  </p>
+                  {userSearchError && (
+                    <p className="px-3 py-1 text-xs text-destructive">
+                      {userSearchError}
+                    </p>
+                  )}
+                  {usersLoading ? (
+                    <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin" />
+                      Recherche…
+                    </div>
+                  ) : searchedUsers.length === 0 ? (
+                    <p className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground">
+                      <UserRound className="size-4 shrink-0" />
+                      Aucun compte utilisateur ne correspond à ce numéro.
+                    </p>
+                  ) : (
+                    <ul className="space-y-0.5">
+                      {searchedUsers.map((candidate) => {
+                        const key = `user:${candidate.id}`;
+                        return (
+                          <li key={candidate.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void startConversation(
+                                  { userId: candidate.id },
+                                  key,
+                                )
+                              }
+                              disabled={startingKey !== null}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                            >
+                              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
+                                {getInitials(candidate.name)}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-medium">
+                                  {candidate.name}
+                                </span>
+                                <span className="block truncate text-[11px] text-muted-foreground">
+                                  {candidate.phone}
+                                </span>
+                              </span>
+                              {startingKey === key ? (
+                                <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                              ) : (
+                                <MessageCircle className="size-4 shrink-0 text-muted-foreground" />
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              )}
+
+              {filtered.length > 0 && (
+                <section aria-label="Commerces">
+                  <p className="px-3 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Commerces
+                  </p>
+                  <ul className="space-y-0.5">
+                    {filtered.map((business) => {
+                      const key = `business:${business.id}`;
+                      return (
+                        <li key={business.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void startConversation(
+                                { businessId: business.id },
+                                key,
+                              )
+                            }
+                            disabled={startingKey !== null}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                          >
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
+                              {getInitials(business.name)}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium">
+                                {business.name}
+                              </span>
+                              <span className="block truncate text-[11px] text-muted-foreground">
+                                {formatCategory(business.category)}
+                                {business.address ? ` · ${business.address}` : ""}
+                              </span>
+                              {business.phone && (
+                                <span className="block truncate text-[11px] text-muted-foreground">
+                                  {business.phone}
+                                </span>
+                              )}
+                            </span>
+                            {startingKey === key ? (
+                              <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                            ) : (
+                              <MessageCircle className="size-4 shrink-0 text-muted-foreground" />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              {filtered.length === 0 && !phoneDigits && !phoneTooShort && (
+                <div className="flex h-32 flex-col items-center justify-center gap-2 px-6 text-center">
+                  <Store className="size-5 text-muted-foreground" />
+                  <p className="text-xs text-muted-foreground">
+                    {contactable.length === 0
+                      ? "Aucun commerce à contacter pour le moment."
+                      : "Aucun commerce ne correspond à votre recherche. Pour un compte utilisateur, saisissez son numéro de téléphone (7 chiffres minimum)."}
+                  </p>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </DialogContent>
@@ -629,7 +775,8 @@ export function MessagesPage() {
       return (
         title.includes(needle) ||
         preview.includes(needle) ||
-        phoneMatchesQuery(conversation.business?.phone, query)
+        phoneMatchesQuery(conversation.business?.phone, query) ||
+        phoneMatchesQuery(conversation.other?.phone, query)
       );
     });
   }, [scopedConversations, query]);
@@ -810,7 +957,7 @@ export function MessagesPage() {
                   {scopedConversations.length === 0
                     ? effectiveScope === "business"
                       ? "Les messages envoyés par vos clients apparaîtront ici, séparés de vos messages personnels."
-                      : "Contactez un commerce depuis la carte ou démarrez une discussion ici."
+                      : "Contactez un commerce depuis la carte ou démarrez une discussion par numéro de téléphone."
                     : "Essayez un autre mot-clé."}
                 </p>
               </div>

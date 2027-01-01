@@ -22,6 +22,8 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { NotificationBell } from "@/components/notifications/notification-bell";
+import { PushNotificationPrompt } from "@/components/notifications/push-notification-prompt";
 import { UserAvatar } from "@/components/user-avatar";
 import {
   checkAuth,
@@ -173,6 +175,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           !immersive && "pt-[env(safe-area-inset-top)]",
         )}
       >
+        {!immersive && (
+          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <Link href="/" className="flex items-center gap-2">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+                eK
+              </span>
+              <span className="text-lg font-semibold">e-Kephale</span>
+            </Link>
+            <NotificationBell />
+          </header>
+        )}
         <main className="relative min-h-0 flex-1 overflow-hidden">{children}</main>
 
         <nav
@@ -238,6 +251,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </ul>
         </nav>
+
+        <PushNotificationPrompt />
       </div>
     </AuthContext.Provider>
   );
