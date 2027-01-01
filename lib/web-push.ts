@@ -59,6 +59,18 @@ export function getVapidPublicKey(): string | null {
   return publicKey || null;
 }
 
+/**
+ * Options d'expédition Web Push :
+ * - urgence haute pour réveiller l'appareil même en arrière-plan / veille ;
+ * - TTL de 48 h pour ne pas perdre une alerte si le téléphone est hors ligne ;
+ * - timeout réseau borné pour ne pas bloquer l'envoi aux autres appareils.
+ */
+const PUSH_OPTIONS = {
+  TTL: 48 * 60 * 60,
+  urgency: "high" as const,
+  timeout: 10_000,
+};
+
 export interface PushNotificationPayload {
   title: string;
   message: string;
@@ -128,7 +140,9 @@ export async function sendPushNotification(
             badge: payload.badge || "/icons/icon-192x192.png",
             actions: payload.actions,
             requireInteraction: payload.requireInteraction,
-          })
+            timestamp: Date.now(),
+          }),
+          PUSH_OPTIONS,
         );
 
         return { success: true };

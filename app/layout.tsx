@@ -31,6 +31,15 @@ export const metadata: Metadata = {
   description:
     "e-Kephale — reels de vos commerces, carte des bonnes adresses et messagerie directe, près de chez vous.",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+    ],
+  },
   appleWebApp: {
     capable: true,
     // Barre d'état transparente : le contenu (reel, carte) passe derrière

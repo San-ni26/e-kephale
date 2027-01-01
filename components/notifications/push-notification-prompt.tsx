@@ -158,6 +158,7 @@ export function PushNotificationPrompt() {
  */
 export function PushNotificationToggle() {
   const push = usePushNotifications();
+  const [sendingTest, setSendingTest] = useState(false);
 
   const handleToggle = async () => {
     if (push.isSubscribed) {
@@ -173,10 +174,43 @@ export function PushNotificationToggle() {
       toast.success("Notifications activées sur cet appareil.");
     } else {
       toast.error(
-        push.permission === "denied"
+        Notification.permission === "denied"
           ? "Notifications bloquées. Autorisez-les dans les réglages du site."
           : "Impossible d'activer les notifications.",
       );
+    }
+  };
+
+  const handleTest = async () => {
+    if (sendingTest) return;
+    setSendingTest(true);
+    try {
+      const response = await fetch("/api/push/test", { method: "POST" });
+      const data = (await response.json().catch(() => ({}))) as {
+        sent?: number;
+        failed?: number;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error || "Impossible d'envoyer la notification.");
+      }
+      if ((data.sent ?? 0) > 0) {
+        toast.success(
+          "Notification de test envoyée. Verrouillez l'écran pour vérifier qu'elle arrive.",
+        );
+      } else {
+        toast.error(
+          "Aucun appareil abonné. Activez les notifications puis réessayez.",
+        );
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Impossible d'envoyer la notification de test.",
+      );
+    } finally {
+      setSendingTest(false);
     }
   };
 
@@ -198,12 +232,14 @@ export function PushNotificationToggle() {
             <BellOff className="size-5 text-muted-foreground" />
             <div className="flex-1">
               <p className="text-sm font-medium">
-                Notifications push non disponibles
+                {push.needsInstall
+                  ? "Installez l'application sur l'écran d'accueil"
+                  : "Notifications push non disponibles"}
               </p>
               <p className="text-xs text-muted-foreground">
-                Votre navigateur ne supporte pas les notifications push. Sur
-                iPhone, installez d&apos;abord l&apos;application sur
-                l&apos;écran d&apos;accueil.
+                {push.needsInstall
+                  ? "Sur iPhone et iPad, les notifications push ne fonctionnent que dans l'application installée : partagez cette page vers « Sur l'écran d'accueil », ouvrez e-Kephale depuis l'icône, puis activez les notifications ici."
+                  : "Votre navigateur ne supporte pas les notifications push."}
               </p>
             </div>
           </div>
@@ -224,18 +260,30 @@ export function PushNotificationToggle() {
                       : "Activez pour recevoir les alertes de votre compte."}
                 </p>
               </div>
-              <Button
-                size="sm"
-                variant={push.isSubscribed ? "destructive" : "default"}
-                onClick={() => void handleToggle()}
-                disabled={push.isLoading}
-              >
-                {push.isLoading
-                  ? "..."
-                  : push.isSubscribed
-                    ? "Désactiver"
-                    : "Activer"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {push.isSubscribed && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleTest()}
+                    disabled={sendingTest}
+                  >
+                    {sendingTest ? "Envoi..." : "Envoyer un test"}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant={push.isSubscribed ? "destructive" : "default"}
+                  onClick={() => void handleToggle()}
+                  disabled={push.isLoading}
+                >
+                  {push.isLoading
+                    ? "..."
+                    : push.isSubscribed
+                      ? "Désactiver"
+                      : "Activer"}
+                </Button>
+              </div>
             </div>
             {push.error && (
               <p className="mt-3 text-xs text-destructive">{push.error}</p>

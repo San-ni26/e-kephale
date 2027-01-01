@@ -4,7 +4,7 @@
  * Optimisé pour la performance et la consommation de données.
  */
 
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE_STATIC = `e-kephale-static-${VERSION}`;
 const CACHE_DYNAMIC = `e-kephale-dynamic-${VERSION}`;
 const CACHE_IMAGES = `e-kephale-images-${VERSION}`;
@@ -100,20 +100,88 @@ self.addEventListener("push", (event) => {
     "Vous avez une nouvelle notification";
   const actions = Array.isArray(payload.actions) ? payload.actions : undefined;
 
+  // Un tag par entité (conversation, commande, reel…) : deux notifications de
+  // types différents ou concernant deux entités ne s'écrasent pas, tandis
+  // qu'une mise à jour de la même entité remplace la précédente.
+  const entityId =
+    data.conversationId || data.orderId || data.reelId || data.followerId;
+  const tag =
+    typeof payload.tag === "string" && payload.tag
+      ? payload.tag
+      : [type, entityId].filter(Boolean).join(":") || undefined;
+
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: payload.icon || "/icons/icon-192x192.png",
       badge: payload.badge || "/icons/icon-192x192.png",
-      tag: payload.tag || type || "notification",
+      tag,
       data,
       image: payload.image || undefined,
       actions: actions && actions.length > 0 ? actions : undefined,
       requireInteraction: Boolean(payload.requireInteraction),
+      timestamp:
+        typeof payload.timestamp === "number" ? payload.timestamp : Date.now(),
       vibrate: [200, 100, 200],
     })
   );
 });
+
+// Renouvellement de l'abonnement push par le navigateur (rotation ou
+// expiration silencieuse, y compris quand l'application est fermée).
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        let subscription = event.newSubscription || null;
+
+        if (!subscription) {
+          const keyResponse = await fetch("/api/push/vapid-public-key", {
+            cache: "no-store",
+            credentials: "same-origin",
+          });
+          if (!keyResponse.ok) return;
+          const payload = await keyResponse.json().catch(() => null);
+          const publicKey =
+            payload && typeof payload.publicKey === "string"
+              ? payload.publicKey.trim()
+              : "";
+          if (!publicKey) return;
+
+          subscription = await self.registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          });
+        }
+
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(subscription.toJSON()),
+        });
+      } catch (error) {
+        console.error(
+          "[SW] Impossible de renouveler l'abonnement push:",
+          error
+        );
+      }
+    })()
+  );
+});
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
 
 // Clic sur une notification
 self.addEventListener("notificationclick", (event) => {

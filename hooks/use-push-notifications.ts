@@ -9,6 +9,25 @@ const REGISTRATION_TIMEOUT_MS = 8_000;
 type PushPermission = NotificationPermission | "unsupported";
 
 /**
+ * Sur iOS, le Web Push n'est autorisé que pour une PWA installée sur l'écran
+ * d'accueil. Dans un onglet Safari, l'abonnement échoue silencieusement.
+ */
+function requiresHomeScreenInstall(): boolean {
+  if (typeof navigator === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  const isIos =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!isIos) return false;
+
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return !standalone;
+}
+
+/**
  * Enregistre le service worker si nécessaire puis attend qu'il soit actif.
  * Le délai borne l'attente si le navigateur n'active jamais le worker.
  */
@@ -48,6 +67,7 @@ async function getActiveRegistration(): Promise<ServiceWorkerRegistration> {
  */
 export function usePushNotifications() {
   const [isSupported, setIsSupported] = useState(false);
+  const [needsInstall, setNeedsInstall] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [permission, setPermission] = useState<PushPermission>("default");
   const [isLoading, setIsLoading] = useState(true);
@@ -56,13 +76,16 @@ export function usePushNotifications() {
   useEffect(() => {
     let cancelled = false;
 
-    const supported =
+    const browserSupported =
       typeof window !== "undefined" &&
       window.isSecureContext !== false &&
       "serviceWorker" in navigator &&
       "PushManager" in window &&
       "Notification" in window;
+    const installRequired = browserSupported && requiresHomeScreenInstall();
+    const supported = browserSupported && !installRequired;
 
+    setNeedsInstall(installRequired);
     setIsSupported(supported);
 
     if (!supported) {
@@ -280,6 +303,7 @@ export function usePushNotifications() {
 
   return {
     isSupported,
+    needsInstall,
     isSubscribed,
     permission,
     isLoading,

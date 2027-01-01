@@ -77,6 +77,7 @@ const nextConfig: NextConfig = {
     "pg",
     "ioredis",
     "bcryptjs",
+    "web-push",
   ],
   
   experimental: {

@@ -10,6 +10,7 @@ import {
   normalizeMediaMimeType,
 } from "@/lib/message-media";
 import { toChatMessage } from "@/lib/message-view";
+import { notifyNewMessage } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { publishRealtime, userChannel } from "@/lib/realtime";
@@ -186,6 +187,27 @@ export async function POST(request: Request, { params }: RouteParams) {
         size: buffer.length,
       },
     });
+
+    // Notifier les autres participants même si l'application est fermée.
+    const preview =
+      detected.kind === "IMAGE"
+        ? "Photo"
+        : detected.kind === "VIDEO"
+          ? "Vidéo"
+          : "Message vocal";
+    const senderName = auth.user.name ?? "Un utilisateur";
+    await Promise.allSettled(
+      conversation.participants
+        .filter((participant) => participant.userId !== auth.user.id)
+        .map((participant) =>
+          notifyNewMessage({
+            recipientId: participant.userId,
+            senderName,
+            conversationId: id,
+            preview,
+          }),
+        ),
+    );
 
     await publishRealtime(
       conversation.participants.map((participant) =>
