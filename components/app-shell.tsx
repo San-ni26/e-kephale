@@ -181,13 +181,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NotificationBell />
           </header>
         )}
-        <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[4.0625rem] lg:overflow-auto lg:pb-0">
+        <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[3.5625rem] lg:overflow-auto lg:pb-0">
           {loading || !user ? <AuthLoading /> : children}
         </main>
 
         <nav
           aria-label="Navigation principale"
-          className="fixed bottom-0 left-0 right-0 z-50 w-full shrink-0 border-t border-border bg-background pb-2 lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
+          className="fixed bottom-0 left-0 right-0 z-50 w-full shrink-0 border-t border-border bg-background pb-0 lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
         >
           <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
             {NAV_ITEMS.map((item) => {
