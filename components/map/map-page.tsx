@@ -286,9 +286,9 @@ export function MapPage() {
           )}
         </div>
 
-        {/* Mobile detail card — au-dessus de la navigation flottante */}
+        {/* Mobile detail card */}
         {selected && (
-          <div className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 p-3 lg:hidden">
+          <div className="absolute inset-x-0 bottom-0 z-20 p-3 lg:hidden">
             <Button
               type="button"
               variant="secondary"

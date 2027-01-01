@@ -140,37 +140,6 @@
   }
 }
 
-/* Sur mobile/tablette, l'accueil et la carte occupent tout l'écran sous la
-   barre d'état : la navigation devient un dock flottant au-dessus du contenu. */
-@media (max-width: 1023px) {
-  .ek-immersive-nav {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-top: 0;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .ek-immersive-nav > ul {
-    pointer-events: auto;
-    width: auto;
-    height: 4rem;
-    max-width: none;
-    margin-inline: 0.75rem;
-    margin-bottom: calc(0.5rem + env(safe-area-inset-bottom));
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    background: color-mix(in oklab, var(--background) 82%, transparent);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
-  }
-}
-
 /* ── Utilities & effects ─────────────────────────────────────────────────── */
 
 .no-scrollbar {
