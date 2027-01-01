@@ -55,35 +55,41 @@ export async function GET(request: Request) {
   }
 
   const prisma = getPrisma();
-  const rows = await prisma.conversation.findMany({
-    where: { participants: { some: { userId: auth.user.id } } },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      business: {
-        select: {
-          id: true,
-          name: true,
-          category: true,
-          phone: true,
-          ownerId: true,
+  const [rows, ownedBusiness] = await Promise.all([
+    prisma.conversation.findMany({
+      where: { participants: { some: { userId: auth.user.id } } },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        business: {
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            phone: true,
+            ownerId: true,
+          },
+        },
+        participants: {
+          include: { user: { select: { id: true, name: true } } },
+        },
+        messages: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            content: true,
+            kind: true,
+            senderId: true,
+            createdAt: true,
+          },
         },
       },
-      participants: {
-        include: { user: { select: { id: true, name: true } } },
-      },
-      messages: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: {
-          id: true,
-          content: true,
-          kind: true,
-          senderId: true,
-          createdAt: true,
-        },
-      },
-    },
-  });
+    }),
+    prisma.business.findFirst({
+      where: { ownerId: auth.user.id },
+      select: { id: true },
+    }),
+  ]);
 
   const conversations = await Promise.all(
     rows.map(async (conversation) => {
@@ -112,7 +118,10 @@ export async function GET(request: Request) {
     }),
   );
 
-  return jsonWithEtag(request, { conversations });
+  return jsonWithEtag(request, {
+    conversations,
+    hasBusiness: Boolean(ownedBusiness),
+  });
 }
 
 /**

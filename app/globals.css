@@ -122,11 +122,13 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     touch-action: manipulation;
+    overscroll-behavior: none;
   }
 
   body {
     @apply bg-background text-foreground;
     touch-action: manipulation;
+    overscroll-behavior: none;
   }
 
   /* iOS Safari zoome automatiquement au focus d'un champ dont la police est

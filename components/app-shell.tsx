@@ -177,19 +177,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="Navigation principale"
-          className="z-50 shrink-0 border-t border-border/60 bg-background/95 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:border-t-0 md:bg-transparent md:pb-4 md:pt-1"
+          className="relative z-50 shrink-0 border-t border-border bg-background pb-[calc(env(safe-area-inset-bottom)+0.4rem)] lg:border-t-0 lg:bg-transparent lg:pb-4 lg:pt-1"
         >
-          <ul className="mx-auto flex h-16 max-w-2xl items-stretch justify-around px-2 md:h-auto md:w-fit md:items-center md:gap-1 md:rounded-full md:border md:border-border/70 md:bg-background/95 md:p-1.5 md:shadow-lg md:shadow-black/5">
+          <ul className="mx-auto flex h-16 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:shadow-lg lg:shadow-black/5">
             {NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;
               return (
-                <li key={item.href} className="flex-1 md:flex-none">
+                <li key={item.href} className="flex-1 lg:flex-none">
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-auto md:flex-row md:gap-2 md:rounded-full md:px-4 md:py-1.5 md:text-sm",
+                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-auto lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:py-1.5 lg:text-sm",
                       active
                         ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground",

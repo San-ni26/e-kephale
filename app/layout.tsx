@@ -47,6 +47,9 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
+  // Lorsque le clavier virtuel s'ouvre (messagerie), la mise en page se
+  // redimensionne au lieu que la barre de navigation recouvre le champ.
+  interactiveWidget: "resizes-content",
   colorScheme: "light dark",
 };
 

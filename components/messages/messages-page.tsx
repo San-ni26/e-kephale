@@ -264,6 +264,8 @@ function NewConversationDialog({
 
 interface InboxPayload {
   conversations: ConversationSummary[];
+  /** Vrai si le compte possède au moins une boutique. */
+  hasBusiness?: boolean;
 }
 
 interface ThreadPayload {
@@ -308,6 +310,7 @@ export function MessagesPage() {
     () => conversations.filter((item) => item.isBusinessOwner),
     [conversations],
   );
+  const hasBusiness = inboxQuery.data?.hasBusiness ?? false;
   const inboxLoading = inboxQuery.loading;
   const inboxError = inboxQuery.error;
   const threadInfo = threadQuery.data?.conversation ?? null;
@@ -329,8 +332,13 @@ export function MessagesPage() {
   const [scope, setScope] = useState<InboxScope>("personal");
   const [query, setQuery] = useState("");
 
+  // L'onglet Boutique n'existe que pour les comptes propriétaires d'un commerce.
+  const effectiveScope: InboxScope =
+    hasBusiness && scope === "business" ? "business" : "personal";
   const scopedConversations =
-    scope === "business" ? businessConversations : personalConversations;
+    effectiveScope === "business"
+      ? businessConversations
+      : personalConversations;
   const personalUnread = personalConversations.reduce(
     (total, item) => total + item.unreadCount,
     0,
@@ -688,7 +696,7 @@ export function MessagesPage() {
                 Discussions
               </h1>
             </div>
-            {scope === "personal" && (
+            {effectiveScope === "personal" && (
               <Button size="sm" onClick={() => setNewOpen(true)}>
                 <Plus />
                 <span className="hidden sm:inline">Nouveau</span>
@@ -696,68 +704,70 @@ export function MessagesPage() {
               </Button>
             )}
           </div>
-          <div
-            className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
-            aria-label="Séparer les messages personnels et de la boutique"
-          >
-            <button
-              type="button"
-              aria-pressed={scope === "personal"}
-              onClick={() => {
-                setScope("personal");
-                setNewOpen(false);
-              }}
-              className={cn(
-                "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                scope === "personal"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+          {hasBusiness && (
+            <div
+              className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+              aria-label="Séparer les messages personnels et de la boutique"
             >
-              <UserRound className="size-3.5" />
-              Personnel
-              {personalUnread > 0 && (
-                <span className="flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
-                  {personalUnread > 99 ? "99+" : personalUnread}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              aria-pressed={scope === "business"}
-              onClick={() => {
-                setScope("business");
-                setNewOpen(false);
-              }}
-              className={cn(
-                "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                scope === "business"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Store className="size-3.5" />
-              Boutique
-              {businessUnread > 0 && (
-                <span className="flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
-                  {businessUnread > 99 ? "99+" : businessUnread}
-                </span>
-              )}
-            </button>
-          </div>
+              <button
+                type="button"
+                aria-pressed={effectiveScope === "personal"}
+                onClick={() => {
+                  setScope("personal");
+                  setNewOpen(false);
+                }}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  effectiveScope === "personal"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <UserRound className="size-3.5" />
+                Personnel
+                {personalUnread > 0 && (
+                  <span className="flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
+                    {personalUnread > 99 ? "99+" : personalUnread}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                aria-pressed={effectiveScope === "business"}
+                onClick={() => {
+                  setScope("business");
+                  setNewOpen(false);
+                }}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  effectiveScope === "business"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Store className="size-3.5" />
+                Boutique
+                {businessUnread > 0 && (
+                  <span className="flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
+                    {businessUnread > 99 ? "99+" : businessUnread}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={
-                scope === "business"
+                effectiveScope === "business"
                   ? "Rechercher un client ou un numéro…"
                   : "Rechercher ou saisir un numéro…"
               }
               className="pl-9"
               aria-label={
-                scope === "business"
+                effectiveScope === "business"
                   ? "Rechercher une discussion boutique par client ou numéro de téléphone"
                   : "Rechercher une discussion par nom ou numéro de téléphone"
               }
@@ -791,20 +801,20 @@ export function MessagesPage() {
               <div>
                 <p className="text-sm font-medium">
                   {scopedConversations.length === 0
-                    ? scope === "business"
+                    ? effectiveScope === "business"
                       ? "Aucune discussion boutique"
                       : "Aucune discussion"
                     : "Aucun résultat"}
                 </p>
                 <p className="mt-1 max-w-[230px] text-xs leading-5 text-muted-foreground">
                   {scopedConversations.length === 0
-                    ? scope === "business"
+                    ? effectiveScope === "business"
                       ? "Les messages envoyés par vos clients apparaîtront ici, séparés de vos messages personnels."
                       : "Contactez un commerce depuis la carte ou démarrez une discussion ici."
                     : "Essayez un autre mot-clé."}
                 </p>
               </div>
-              {scope === "personal" && scopedConversations.length === 0 && (
+              {effectiveScope === "personal" && scopedConversations.length === 0 && (
                 <Button size="sm" variant="outline" onClick={() => setNewOpen(true)}>
                   <Plus />
                   Démarrer une discussion
