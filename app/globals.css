@@ -118,8 +118,25 @@
     @apply border-border outline-ring/50;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
   body {
     @apply bg-background text-foreground;
+    touch-action: manipulation;
+  }
+
+  /* iOS Safari zoome automatiquement au focus d'un champ dont la police est
+     inférieure à 16 px : on impose 16 px sur mobile pour tous les champs. */
+  @media (max-width: 767px) {
+    input:not([type="file"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 }
 
