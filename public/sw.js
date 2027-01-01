@@ -6,7 +6,7 @@
  *  - Navigations are network-first with an offline fallback page.
  */
 
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_CACHE = `ekephale-static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 

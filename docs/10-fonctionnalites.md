@@ -4,7 +4,7 @@ e-Kephale est une application de découverte et de commerce local : un **fil de 
 
 ## 1. Navigation et expérience
 
-Une barre de navigation fixe en bas d'écran, compacte (hauteur `3.5rem`, safe-area iOS/Android plafonnée à `1rem`, fond opaque sur mobile/tablette), donne accès à cinq entrées. Sur mobile/tablette, l'**accueil** et la **carte** occupent tout l'écran : la vidéo et la carte sont collées au bord supérieur (elles passent derrière la barre d'état du téléphone, rendue transparente en PWA via `apple-mobile-web-app-status-bar-style: black-translucent` et `theme_color: transparent`), et leurs contrôles respectent `env(safe-area-inset-top)`. Les **autres écrans** réservent `env(safe-area-inset-top)` pour que leur contenu commence sous les informations du téléphone (heure, batterie, réseau).
+Une barre de navigation fixe en bas d'écran, compacte (hauteur `3.5rem`, marge basse réduite à `0.5rem`, fond opaque sur mobile/tablette), donne accès à cinq entrées. Sur mobile/tablette, l'**accueil** et la **carte** occupent tout l'écran : la vidéo et la carte sont collées au bord supérieur (elles passent derrière la barre d'état du téléphone, rendue transparente en PWA via `apple-mobile-web-app-status-bar-style: black-translucent` et `theme_color: transparent`), et leurs contrôles respectent `env(safe-area-inset-top)`. Les **autres écrans** réservent `env(safe-area-inset-top)` pour que leur contenu commence sous les informations du téléphone (heure, batterie, réseau).
 
 | Onglet | Route | Contenu |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ Le numéro de téléphone n'est pas encore vérifié par code OTP (`User.phoneVe
 ## 11. PWA et thème
 
 - `app/manifest.ts` : description e-Kephale, catégories `social`/`shopping`/`lifestyle`, icônes 192/512/maskable et **raccourcis** Accueil, Carte, Panier, Messages, Profil.
-- `public/sw.js` : version `v3` (purge des anciens caches), stratégie inchangée — jamais de cache pour `/api/`, `/_next/data/`, `/auth/` (données sensibles) ; network-first pour les navigations avec repli `offline.html` ; cache-first pour `/_next/static/`, `/icons/` et les vidéos d'exemple `/reels/`.
+- `public/sw.js` : version `v4` (purge des anciens caches), stratégie inchangée — jamais de cache pour `/api/`, `/_next/data/`, `/auth/` (données sensibles) ; network-first pour les navigations avec repli `offline.html` ; cache-first pour `/_next/static/`, `/icons/` et les vidéos d'exemple `/reels/`.
 - **Robustesse réseau** : les visuels privés versionnés (`?v=`) et les vidéos de reels sont servis avec un cache navigateur long (`private, max-age=31536000, immutable` pour les images, 7 jours pour les vidéos) ; les images non versionnées restent en cache court (300 s). Le flux SSE se ferme quand l'onglet passe en arrière-plan et espace ses tentatives (60 s) quand Redis est indisponible.
 - Enregistrement du service worker en production uniquement (`components/pwa-register.tsx`).
 - `app/globals.css` : utilitaires `no-scrollbar`, safe-area, animation double-tap cœur, point de géolocalisation, thème clair/sombre du fond Mali (`--mali-*`), styles d'itinéraire et animation du marqueur livreur.
