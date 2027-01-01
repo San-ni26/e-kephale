@@ -159,15 +159,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <AuthLoading />;
   }
 
-  // Accueil et carte occupent tout l'écran sous la barre d'état du téléphone :
-  // sur mobile/tablette, la navigation flotte par-dessus le contenu au lieu de
-  // réduire sa hauteur. La marge haute `safe-area-inset-top` garantit que le
-  // contenu commence bien sous les informations système (heure, batterie, réseau).
+  // Accueil et carte occupent tout l'écran : la vidéo et la carte vont jusqu'au
+  // bord supérieur (derrière la barre d'état du téléphone), leurs contrôles
+  // respectent `safe-area-inset-top`, et la navigation flotte en bas sur mobile.
   const immersive = pathname === "/" || pathname === "/carte";
 
   return (
     <AuthContext.Provider value={value}>
-      <div className="relative flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-background">
         <main className="relative min-h-0 flex-1 overflow-hidden">{children}</main>
 
         <nav

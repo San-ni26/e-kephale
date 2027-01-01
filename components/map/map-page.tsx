@@ -211,8 +211,9 @@ export function MapPage() {
           </div>
         )}
 
-        {/* Search + filters */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-3 sm:p-4">
+        {/* Search + filters — la carte est plein bord, les contrôles restent
+            sous la barre d'état du téléphone. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] sm:px-4 sm:pb-4 sm:pt-[max(env(safe-area-inset-top),1rem)]">
           <div className="pointer-events-auto mx-auto max-w-xl space-y-2">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">

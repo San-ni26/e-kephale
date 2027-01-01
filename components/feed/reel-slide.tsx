@@ -241,8 +241,9 @@ export function ReelSlide({
         ))}
       </div> */}
 
-      {/* Top bar — sous la barre d'état du téléphone (gérée par AppShell) */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3 pb-3 pt-3">
+      {/* Top bar — la vidéo reste collée au bord supérieur, les contrôles
+          restent sous la barre d'état du téléphone. */}
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-md">
           <span className="size-1.5 rounded-full bg-white" />
           Pour vous
