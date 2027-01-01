@@ -16,6 +16,14 @@ export function PushNotificationPrompt() {
   const push = usePushNotifications();
 
   useEffect(() => {
+    // Si déjà abonné, ne rien afficher et marquer comme dismissed
+    if (push.isSubscribed) {
+      setShowPrompt(false);
+      setIsDismissed(true);
+      localStorage.setItem("push-prompt-dismissed", "true");
+      return;
+    }
+
     // Vérifier si l'utilisateur a déjà été invité
     const dismissed = localStorage.getItem("push-prompt-dismissed");
     if (dismissed) {
@@ -37,7 +45,19 @@ export function PushNotificationPrompt() {
     const success = await push.subscribe();
     if (success) {
       setShowPrompt(false);
+      setIsDismissed(true);
       localStorage.setItem("push-prompt-dismissed", "true");
+    } else {
+      // Échec de l'abonnement, mais on masque quand même l'alerte
+      // pour ne pas continuer à harceler l'utilisateur
+      setShowPrompt(false);
+      setIsDismissed(true);
+      localStorage.setItem("push-prompt-dismissed", "true");
+      
+      // Afficher l'erreur si disponible
+      if (push.error) {
+        console.error("[Push Prompt] Erreur:", push.error);
+      }
     }
   };
 
@@ -69,6 +89,7 @@ export function PushNotificationPrompt() {
                 size="sm"
                 onClick={handleEnable}
                 disabled={push.isLoading}
+                className="focus-visible:outline-none focus-visible:ring-0"
               >
                 <Bell className="mr-2 size-4" />
                 Activer
@@ -77,6 +98,7 @@ export function PushNotificationPrompt() {
                 size="sm"
                 variant="ghost"
                 onClick={handleDismiss}
+                className="focus-visible:outline-none focus-visible:ring-0"
               >
                 Plus tard
               </Button>
@@ -84,7 +106,7 @@ export function PushNotificationPrompt() {
           </div>
           <button
             onClick={handleDismiss}
-            className="shrink-0 rounded-lg p-1 hover:bg-muted"
+            className="shrink-0 rounded-lg p-1 hover:bg-muted focus:outline-none"
             aria-label="Fermer"
           >
             <X className="size-4" />

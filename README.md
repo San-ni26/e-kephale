@@ -73,6 +73,22 @@ npm run db:seed   # ou : docker compose --profile tools run --rm seed
 
 Le proxy `GET /api/routing/route` interroge **OSRM public** (`OSRM_BASE_URL`, `OSRM_TIMEOUT_MS`) avec cache Redis (1 h) et repli en ligne directe si OSRM est indisponible. La carte charge temporairement ses tuiles depuis `tile.openstreetmap.org` (autorisé dans la CSP) en attendant la finalisation du fond Mali local ; pour la production, hébergez votre propre instance OSRM et pointez `OSRM_BASE_URL` dessus.
 
+### Notifications push
+
+Les notifications push natives utilisent Web Push API et service workers. Configuration :
+
+```bash
+# Générer les clés VAPID
+npm run generate:vapid
+
+# Ajouter les clés dans .env
+VAPID_PUBLIC_KEY=BNxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+VAPID_PRIVATE_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+VAPID_SUBJECT=mailto:votre-email@example.com
+```
+
+> 📘 Voir [`docs/PUSH_NOTIFICATIONS.md`](./docs/PUSH_NOTIFICATIONS.md) pour le guide complet et [`docs/RENDER_DEPLOYMENT.md`](./docs/RENDER_DEPLOYMENT.md) pour le déploiement sur Render.
+
 ## Scripts
 
 | Commande | Description |
@@ -95,6 +111,7 @@ Le proxy `GET /api/routing/route` interroge **OSRM public** (`OSRM_BASE_URL`, `O
 | `npm run restore -- <dossier>` | Restaure une sauvegarde (destructif, confirmation demandée) |
 | `npm run check:prod` | Contrôle `.env` avant mise en production |
 | `npm run smoke` | Test de fumée post-déploiement (`/api/health`, pages publiques) |
+| `npm run generate:vapid` | Génère les clés VAPID pour les notifications push |
 
 ## Structure
 

@@ -12,7 +12,6 @@ import {
   type Dispatch,
   type ReactNode,
   type SetStateAction,
-  Suspense,
 } from "react";
 import {
   House,
@@ -79,9 +78,15 @@ function AuthLoading() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  // La session de l'onglet est réutilisée immédiatement (aucun écran de
+  // chargement au rechargement), puis revalidée silencieusement via ETag.
   const [initialUser] = useState<AuthUser | null>(() => readCachedAuthUser());
   const [user, setUserState] = useState<AuthUser | null>(initialUser);
   const [loading, setLoading] = useState(initialUser === null);
+  const cart = useCart();
+  const cartItems = cartCount(cart);
 
   const setUser = useCallback<Dispatch<SetStateAction<AuthUser | null>>>(
     (action) => {
@@ -97,47 +102,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     [],
   );
 
-  const value = useMemo<AuthContextValue>(
-    () => ({ user, setUser, refresh: async () => {} }),
-    [user, setUser],
-  );
-
-  return (
-    <AuthContext.Provider value={value}>
-      <Suspense fallback={<AuthLoading />}>
-        <AppShellContent user={user} loading={loading} setLoading={setLoading}>
-          {children}
-        </AppShellContent>
-      </Suspense>
-    </AuthContext.Provider>
-  );
-}
-
-function AppShellContent({
-  children,
-  user,
-  loading,
-  setLoading,
-}: {
-  children: ReactNode;
-  user: AuthUser | null;
-  loading: boolean;
-  setLoading: (loading: boolean) => void;
-}) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const cart = useCart();
-  const cartItems = cartCount(cart);
-
   const refresh = useCallback(async () => {
     const result = await checkAuth();
     if (result.status === "authenticated") {
-      // setUser will be called from parent
+      setUserState(result.user);
       return;
     }
     if (result.status === "unauthenticated") {
+      setUserState(null);
       router.replace("/connexion");
     }
+    // Serveur injoignable : on conserve la dernière session connue.
   }, [router]);
 
   useEffect(() => {
@@ -148,12 +123,16 @@ function AppShellContent({
       if (cancelled) return;
 
       if (result.status === "authenticated") {
-        // User already set from cache
+        setUserState(result.user);
       } else if (result.status === "unauthenticated") {
+        setUserState(null);
+        // Cookie invalide ou expiré : on le purge avant la redirection.
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
         if (!cancelled) router.replace("/connexion");
       } else if (!result.user) {
         router.replace("/connexion");
+      } else {
+        setUserState(result.user);
       }
       if (!cancelled) setLoading(false);
     }
@@ -162,8 +141,10 @@ function AppShellContent({
     return () => {
       cancelled = true;
     };
-  }, [router, setLoading]);
+  }, [router]);
 
+  // Quitter l'accueil coupe immédiatement toute vidéo (reels) encore en cours
+  // de lecture, même si le navigateur conserve la vue en arrière-plan.
   useEffect(() => {
     if (pathname === "/") return;
     document.querySelectorAll("video").forEach((video) => {
@@ -171,18 +152,24 @@ function AppShellContent({
     });
   }, [pathname]);
 
+  const value = useMemo<AuthContextValue>(
+    () => ({ user, setUser, refresh }),
+    [user, setUser, refresh],
+  );
+
   const immersive = pathname === "/" || pathname === "/carte";
 
   return (
-    <div
+    <AuthContext.Provider value={value}>
+      <div
         className={cn(
           "relative flex h-dvh flex-col overflow-hidden bg-background",
           !immersive && "pt-[env(safe-area-inset-top)]",
         )}
       >
         {!immersive && (
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-            <Link href="/" className="flex items-center gap-2">
+          <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <Link href="/" className="flex items-center gap-2 focus:outline-none">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
                 eK
               </span>
@@ -191,13 +178,13 @@ function AppShellContent({
             <NotificationBell />
           </header>
         )}
-        <main className="relative min-h-0 flex-1 overflow-hidden">
+        <main className="relative min-h-0 flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
           {loading || !user ? <AuthLoading /> : children}
         </main>
 
         <nav
           aria-label="Navigation principale"
-          className="relative z-50 shrink-0 border-t border-border bg-background pb-2 lg:border-t-0 lg:bg-transparent lg:pb-4 lg:pt-1"
+          className="fixed bottom-0 left-0 right-0 z-50 shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:static lg:border-t-0 lg:bg-transparent lg:pb-4 lg:pt-1"
         >
           <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:shadow-lg lg:shadow-black/5">
             {NAV_ITEMS.map((item) => {
@@ -209,7 +196,7 @@ function AppShellContent({
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-auto lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:py-1.5 lg:text-sm",
+                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-medium transition-colors focus:outline-none lg:h-auto lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:py-1.5 lg:text-sm",
                       active
                         ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground",
@@ -261,5 +248,6 @@ function AppShellContent({
 
         <PushNotificationPrompt />
       </div>
+    </AuthContext.Provider>
   );
 }

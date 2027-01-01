@@ -163,7 +163,7 @@ export function NotificationList({ onClose, onMarkAllRead }: NotificationListPro
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between border-b px-4 py-3">
+      <div className="flex items-center justify-between px-4 py-3">
         <h3 className="text-base font-semibold">Notifications</h3>
         {unreadCount > 0 && (
           <Button

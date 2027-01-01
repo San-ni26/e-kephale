@@ -20,7 +20,8 @@
     "backup": "./scripts/backup.sh",
     "restore": "./scripts/restore.sh",
     "check:prod": "./scripts/check-production-env.sh",
-    "smoke": "./scripts/smoke-test.sh"
+    "smoke": "./scripts/smoke-test.sh",
+    "generate:vapid": "node scripts/generate-vapid-keys.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1195.0",

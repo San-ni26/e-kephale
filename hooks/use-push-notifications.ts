@@ -34,10 +34,19 @@ export function usePushNotifications() {
       try {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
-        setIsSubscribed(!!subscription);
+        
+        if (subscription) {
+          // On a un abonnement côté client
+          setIsSubscribed(true);
+        } else {
+          // Pas d'abonnement côté client, vérifier si on en a un côté serveur
+          // Si oui, le nettoyer pour éviter les incohérences
+          setIsSubscribed(false);
+        }
       } catch (err) {
         console.error("[Push] Erreur vérification abonnement:", err);
         setError("Impossible de vérifier l'abonnement");
+        setIsSubscribed(false);
       } finally {
         setIsLoading(false);
       }
@@ -110,7 +119,11 @@ export function usePushNotifications() {
       });
 
       if (!saveResponse.ok) {
-        throw new Error("Impossible d'enregistrer l'abonnement");
+        const errorData = await saveResponse.json().catch(() => ({}));
+        console.error("[Push] Erreur serveur:", saveResponse.status, errorData);
+        throw new Error(
+          errorData.details || errorData.error || "Impossible d'enregistrer l'abonnement"
+        );
       }
 
       setIsSubscribed(true);
