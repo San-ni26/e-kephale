@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAuthContext } from "@/lib/auth";
+import { notifyNewFollower } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -54,6 +55,14 @@ export async function POST(_request: Request, { params }: RouteParams) {
       where: key,
       create: { followerId: auth.user.id, followingId: id },
       update: {},
+    });
+
+    await notifyNewFollower({
+      followedId: id,
+      followerName: auth.user.name ?? "Quelqu'un",
+      followerId: auth.user.id,
+    }).catch((error: Error) => {
+      console.error("[follow] notification failed:", error.message);
     });
   }
 

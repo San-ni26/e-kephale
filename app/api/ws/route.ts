@@ -96,9 +96,12 @@ export async function GET(request: Request) {
         // Filtrer selon le contexte utilisateur
         const userId = payload.userId;
         
-        // Notifications pour cet utilisateur
+        // Notifications pour cet utilisateur : n'émettre que les créations,
+        // pas les mises à jour de isRead (qui déclencheraient un faux toast).
         if (channel === REALTIME_CHANNELS.NOTIFICATIONS && userId === auth.user.id) {
-          send({ type: "notification", data: payload });
+          if (payload.operation === "INSERT") {
+            send({ type: "notification", data: payload });
+          }
           return;
         }
 

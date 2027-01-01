@@ -5,7 +5,12 @@
  * S'intègre avec le système de temps réel (SSE) pour les notifications instantanées.
  */
 
-import { NotificationType } from "./generated/prisma/client";
+import { after } from "next/server";
+
+import {
+  NotificationType,
+  type Prisma,
+} from "./generated/prisma/client";
 import { getPrisma } from "./prisma";
 import { publishRealtime, userChannel } from "./realtime";
 import { sendPushNotification } from "./web-push";
@@ -30,22 +35,39 @@ export async function createNotification(input: CreateNotificationInput) {
       type: input.type,
       title: input.title,
       message: input.message,
-      data: input.data as any ?? undefined,
+      data: input.data as Prisma.InputJsonValue | undefined,
     },
   });
 
   // Publie un signal pour que l'interface se revalide.
   await publishRealtime([userChannel(input.userId)], "notification");
 
-  // Envoyer une notification push native.
-  sendPushNotification(input.userId, {
-    title: input.title,
-    message: input.message,
-    type: input.type,
-    data: input.data,
-  }).catch((error: Error) => {
-    console.error("[Notifications] Push notification failed:", error.message);
-  });
+  // Envoyer la notification push native après la réponse HTTP pour ne pas
+  // ralentir la requête tout en garantissant l'envoi côté serveur.
+  const push = () =>
+    sendPushNotification(input.userId, {
+      title: input.title,
+      message: input.message,
+      type: input.type,
+      data: input.data,
+    })
+      .then((result) => {
+        if (result.failed > 0) {
+          console.warn(
+            `[Notifications] Push partiellement échouée pour ${input.userId}: ${result.sent} envoyée(s), ${result.failed} échec(s)`
+          );
+        }
+      })
+      .catch((error: Error) => {
+        console.error("[Notifications] Push notification failed:", error.message);
+      });
+
+  try {
+    after(push);
+  } catch {
+    // Contexte hors requête (script, test) : envoi direct en arrière-plan.
+    void push();
+  }
 
   return notification;
 }

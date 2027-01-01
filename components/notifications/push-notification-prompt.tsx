@@ -2,9 +2,35 @@
 
 import { Bell, BellOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
+
+const PROMPT_DISMISSED_KEY = "push-prompt-dismissed";
+
+function wasPromptDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(PROMPT_DISMISSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function rememberPromptDismissed() {
+  try {
+    window.localStorage.setItem(PROMPT_DISMISSED_KEY, "true");
+  } catch {
+    // Stockage indisponible (navigation privée).
+  }
+}
 
 /**
  * Composant qui demande à l'utilisateur d'activer les notifications push.
@@ -20,13 +46,18 @@ export function PushNotificationPrompt() {
     if (push.isSubscribed) {
       setShowPrompt(false);
       setIsDismissed(true);
-      localStorage.setItem("push-prompt-dismissed", "true");
+      rememberPromptDismissed();
+      return;
+    }
+
+    // Ne jamais proposer si le navigateur a bloqué les notifications.
+    if (!push.isSupported || push.permission === "denied") {
+      setShowPrompt(false);
       return;
     }
 
     // Vérifier si l'utilisateur a déjà été invité
-    const dismissed = localStorage.getItem("push-prompt-dismissed");
-    if (dismissed) {
+    if (wasPromptDismissed()) {
       setIsDismissed(true);
       return;
     }
@@ -39,32 +70,33 @@ export function PushNotificationPrompt() {
     }, 5000); // 5 secondes après le chargement
 
     return () => clearTimeout(timer);
-  }, [push.isSupported, push.isSubscribed, push.isLoading]);
+  }, [push.isSupported, push.isSubscribed, push.permission, push.isLoading]);
 
   const handleEnable = async () => {
     const success = await push.subscribe();
     if (success) {
       setShowPrompt(false);
       setIsDismissed(true);
-      localStorage.setItem("push-prompt-dismissed", "true");
-    } else {
-      // Échec de l'abonnement, mais on masque quand même l'alerte
-      // pour ne pas continuer à harceler l'utilisateur
+      rememberPromptDismissed();
+      return;
+    }
+
+    // Échec : on garde le prompt visible pour permettre une nouvelle tentative.
+    // On ne mémorise le refus que si le navigateur a réellement bloqué.
+    toast.error(
+      Notification.permission === "denied"
+        ? "Notifications bloquées. Autorisez-les dans les réglages du site."
+        : "Impossible d'activer les notifications. Réessayez plus tard.",
+    );
+    if (Notification.permission === "denied") {
       setShowPrompt(false);
-      setIsDismissed(true);
-      localStorage.setItem("push-prompt-dismissed", "true");
-      
-      // Afficher l'erreur si disponible
-      if (push.error) {
-        console.error("[Push Prompt] Erreur:", push.error);
-      }
     }
   };
 
   const handleDismiss = () => {
     setShowPrompt(false);
     setIsDismissed(true);
-    localStorage.setItem("push-prompt-dismissed", "true");
+    rememberPromptDismissed();
   };
 
   if (!showPrompt || isDismissed) {
@@ -72,7 +104,7 @@ export function PushNotificationPrompt() {
   }
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-50 mx-auto max-w-md animate-in slide-in-from-bottom-5 lg:left-auto lg:right-8">
+    <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-50 mx-auto max-w-md animate-in slide-in-from-bottom-5 lg:bottom-6 lg:left-auto lg:right-8">
       <div className="rounded-xl border bg-card p-4 shadow-lg">
         <div className="flex items-start gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -82,12 +114,15 @@ export function PushNotificationPrompt() {
             <h3 className="font-semibold">Activer les notifications</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Recevez des alertes pour vos messages, commandes et livraisons même
-              quand l'application est fermée.
+              quand l&apos;application est fermée.
             </p>
+            {push.error && (
+              <p className="mt-2 text-xs text-destructive">{push.error}</p>
+            )}
             <div className="mt-3 flex gap-2">
               <Button
                 size="sm"
-                onClick={handleEnable}
+                onClick={() => void handleEnable()}
                 disabled={push.isLoading}
                 className="focus-visible:outline-none focus-visible:ring-0"
               >
@@ -118,59 +153,96 @@ export function PushNotificationPrompt() {
 }
 
 /**
- * Composant de paramètre pour activer/désactiver les notifications push.
+ * Section de paramètres pour activer/désactiver les notifications push.
  * À utiliser dans la page des paramètres.
  */
 export function PushNotificationToggle() {
   const push = usePushNotifications();
 
-  if (!push.isSupported) {
-    return (
-      <div className="flex items-center gap-3 rounded-lg border border-dashed p-4">
-        <BellOff className="size-5 text-muted-foreground" />
-        <div className="flex-1">
-          <p className="text-sm font-medium">Notifications push non disponibles</p>
-          <p className="text-xs text-muted-foreground">
-            Votre navigateur ne supporte pas les notifications push.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   const handleToggle = async () => {
     if (push.isSubscribed) {
-      await push.unsubscribe();
+      const success = await push.unsubscribe();
+      if (!success) {
+        toast.error("Impossible de désactiver les notifications.");
+      }
+      return;
+    }
+
+    const success = await push.subscribe();
+    if (success) {
+      toast.success("Notifications activées sur cet appareil.");
     } else {
-      await push.subscribe();
+      toast.error(
+        push.permission === "denied"
+          ? "Notifications bloquées. Autorisez-les dans les réglages du site."
+          : "Impossible d'activer les notifications.",
+      );
     }
   };
 
   return (
-    <div className="flex items-center justify-between rounded-lg border p-4">
-      <div className="flex items-center gap-3">
-        <Bell className="size-5 text-muted-foreground" />
-        <div>
-          <p className="text-sm font-medium">Notifications push</p>
-          <p className="text-xs text-muted-foreground">
-            {push.isSubscribed
-              ? "Vous recevez des notifications sur cet appareil"
-              : "Activez pour recevoir des alertes"}
-          </p>
-        </div>
-      </div>
-      <Button
-        size="sm"
-        variant={push.isSubscribed ? "destructive" : "default"}
-        onClick={handleToggle}
-        disabled={push.isLoading}
-      >
-        {push.isLoading
-          ? "..."
-          : push.isSubscribed
-            ? "Désactiver"
-            : "Activer"}
-      </Button>
-    </div>
+    <Card className="border-border/70 shadow-none">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Bell className="size-4" />
+          Notifications
+        </CardTitle>
+        <CardDescription>
+          Recevez des alertes pour vos messages, commandes et livraisons, même
+          lorsque l&apos;application est fermée.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {!push.isSupported ? (
+          <div className="flex items-center gap-3 rounded-lg border border-dashed p-4">
+            <BellOff className="size-5 text-muted-foreground" />
+            <div className="flex-1">
+              <p className="text-sm font-medium">
+                Notifications push non disponibles
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Votre navigateur ne supporte pas les notifications push. Sur
+                iPhone, installez d&apos;abord l&apos;application sur
+                l&apos;écran d&apos;accueil.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  {push.isSubscribed
+                    ? "Notifications activées sur cet appareil"
+                    : "Notifications désactivées sur cet appareil"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {push.permission === "denied"
+                    ? "Les notifications sont bloquées dans les réglages de votre navigateur."
+                    : push.isSubscribed
+                      ? "Vous recevez les alertes de votre compte."
+                      : "Activez pour recevoir les alertes de votre compte."}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant={push.isSubscribed ? "destructive" : "default"}
+                onClick={() => void handleToggle()}
+                disabled={push.isLoading}
+              >
+                {push.isLoading
+                  ? "..."
+                  : push.isSubscribed
+                    ? "Désactiver"
+                    : "Activer"}
+              </Button>
+            </div>
+            {push.error && (
+              <p className="mt-3 text-xs text-destructive">{push.error}</p>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

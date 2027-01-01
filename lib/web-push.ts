@@ -8,32 +8,45 @@ import { getServerEnv } from "./env";
 import { getPrisma } from "./prisma";
 
 let isConfigured = false;
+let configurationAttempted = false;
 
 /**
  * Configure les clés VAPID pour web-push.
- * À appeler une seule fois au démarrage.
+ * Peut être appelée plusieurs fois sans effet de bord.
  */
 export function configureWebPush() {
-  if (isConfigured) return;
+  if (isConfigured || configurationAttempted) return;
+  configurationAttempted = true;
 
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = getServerEnv();
+  const publicKey = VAPID_PUBLIC_KEY?.trim();
+  const privateKey = VAPID_PRIVATE_KEY?.trim();
+  const subject = VAPID_SUBJECT?.trim();
 
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) {
+  if (!publicKey || !privateKey || !subject) {
     console.warn(
       "[WebPush] Clés VAPID non configurées. Les notifications push sont désactivées."
     );
     return;
   }
 
-  webPush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-  isConfigured = true;
-  console.log("[WebPush] Configuré avec succès");
+  try {
+    webPush.setVapidDetails(subject, publicKey, privateKey);
+    isConfigured = true;
+    console.log("[WebPush] Configuré avec succès");
+  } catch (error) {
+    console.error(
+      "[WebPush] Clés VAPID invalides, notifications push désactivées:",
+      error instanceof Error ? error.message : error
+    );
+  }
 }
 
 /**
- * Vérifie si Web Push est configuré.
+ * Vérifie si Web Push est configuré (et tente la configuration si besoin).
  */
 export function isWebPushConfigured(): boolean {
+  if (!isConfigured) configureWebPush();
   return isConfigured;
 }
 
@@ -42,7 +55,8 @@ export function isWebPushConfigured(): boolean {
  */
 export function getVapidPublicKey(): string | null {
   const { VAPID_PUBLIC_KEY } = getServerEnv();
-  return VAPID_PUBLIC_KEY || null;
+  const publicKey = VAPID_PUBLIC_KEY?.trim();
+  return publicKey || null;
 }
 
 export interface PushNotificationPayload {
@@ -68,8 +82,10 @@ export async function sendPushNotification(
   userId: string,
   payload: PushNotificationPayload
 ): Promise<{ sent: number; failed: number }> {
+  // Configuration paresseuse : garantit que les clés VAPID sont chargées même
+  // si ce module est instancié dans un autre bundle que app/layout.tsx.
+  if (!isConfigured) configureWebPush();
   if (!isConfigured) {
-    console.warn("[WebPush] Non configuré, notification ignorée");
     return { sent: 0, failed: 0 };
   }
 
@@ -101,7 +117,12 @@ export async function sendPushNotification(
             title: payload.title,
             message: payload.message,
             type: payload.type,
-            data: payload.data,
+            // Le type est aussi inclus dans data pour que le clic du service
+            // worker puisse router même si un ancien worker est encore actif.
+            data: {
+              ...(payload.data ?? {}),
+              ...(payload.type ? { type: payload.type } : {}),
+            },
             image: payload.image,
             icon: payload.icon || "/icons/icon-192x192.png",
             badge: payload.badge || "/icons/icon-192x192.png",

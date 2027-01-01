@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,29 +22,33 @@ export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
 
-  const loadUnreadCount = async () => {
+  const loadUnreadCount = useCallback(async () => {
     try {
-      const res = await fetch("/api/notifications?limit=1");
+      const res = await fetch("/api/notifications?limit=1", {
+        cache: "no-store",
+      });
       if (!res.ok) return;
       const data = await res.json();
       setUnreadCount(data.unreadCount ?? 0);
     } catch (error) {
       console.error("[notifications] failed to load count:", error);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadUnreadCount();
-  }, []);
+  }, [loadUnreadCount]);
 
-  // Écouter les notifications temps réel depuis PostgreSQL
-  useRealtimeNotifications(() => {
+  const handleRealtimeNotification = useCallback(() => {
     void loadUnreadCount();
     // Toast pour les nouvelles notifications
     toast.info("Vous avez une nouvelle notification", {
       duration: 3000,
     });
-  });
+  }, [loadUnreadCount]);
+
+  // Écouter les notifications temps réel depuis PostgreSQL
+  useRealtimeNotifications(handleRealtimeNotification);
 
   const handleMarkAllRead = () => {
     setUnreadCount(0);
@@ -66,6 +70,7 @@ export function NotificationBell() {
         <NotificationList
           onClose={() => setOpen(false)}
           onMarkAllRead={handleMarkAllRead}
+          onNotificationRead={() => void loadUnreadCount()}
         />
       </PopoverContent>
     </Popover>

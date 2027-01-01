@@ -96,6 +96,20 @@ export function OrdersPage() {
     return () => window.clearInterval(interval);
   }, [revalidate]);
 
+  // Lien profond depuis une notification push : ?order=<id>.
+  const deepLinkHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || orders.length === 0) return;
+    const requested = new URLSearchParams(window.location.search).get("order");
+    if (!requested || deepLinkHandledRef.current === requested) return;
+    const target = document.getElementById(`order-${requested}`);
+    if (!target) return;
+    deepLinkHandledRef.current = requested;
+    requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, [loading, orders]);
+
   async function handleAction(
     orderId: string,
     body: Record<string, unknown>,
@@ -261,86 +275,87 @@ export function OrdersPage() {
             {orders.map((order) => {
               const busy = busyKey?.startsWith(`${order.id}:`) ?? false;
               return (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  role="customer"
-                  highlighted={order.status === "DELIVERED"}
-                  actions={
-                    <>
-                      {order.status === "DELIVERED" && (
-                        <Button
-                          size="sm"
-                          onClick={() => handleComplete(order)}
-                          disabled={busy}
-                        >
-                          {busy ? (
-                            <Loader2 className="animate-spin" />
-                          ) : (
-                            <CheckCircle2 />
-                          )}
-                          J&apos;ai reçu — clôturer l&apos;achat
-                        </Button>
-                      )}
-                      {order.viewer.canCancel && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleCancel(order)}
-                          disabled={busy}
-                        >
-                          Annuler la commande
-                        </Button>
-                      )}
-                      {order.deliverer?.phone && (
-                        <CallLink
-                          phone={order.deliverer.phone}
-                          label="Appeler le livreur"
+                <div key={order.id} id={`order-${order.id}`} className="scroll-mt-4">
+                  <OrderCard
+                    order={order}
+                    role="customer"
+                    highlighted={order.status === "DELIVERED"}
+                    actions={
+                      <>
+                        {order.status === "DELIVERED" && (
+                          <Button
+                            size="sm"
+                            onClick={() => handleComplete(order)}
+                            disabled={busy}
+                          >
+                            {busy ? (
+                              <Loader2 className="animate-spin" />
+                            ) : (
+                              <CheckCircle2 />
+                            )}
+                            J&apos;ai reçu — clôturer l&apos;achat
+                          </Button>
+                        )}
+                        {order.viewer.canCancel && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCancel(order)}
+                            disabled={busy}
+                          >
+                            Annuler la commande
+                          </Button>
+                        )}
+                        {order.deliverer?.phone && (
+                          <CallLink
+                            phone={order.deliverer.phone}
+                            label="Appeler le livreur"
+                          />
+                        )}
+                      </>
+                    }
+                  >
+                    {isTrackingOrderStatus(order.status) && (
+                      <div className="mt-3 space-y-2">
+                        <DeliveryMap
+                          business={{
+                            name: order.business.name,
+                            latitude: order.business.latitude,
+                            longitude: order.business.longitude,
+                          }}
+                          destination={{
+                            latitude: order.deliveryLatitude,
+                            longitude: order.deliveryLongitude,
+                          }}
+                          courier={
+                            order.delivererLatitude !== null &&
+                            order.delivererLongitude !== null
+                              ? {
+                                  latitude: order.delivererLatitude,
+                                  longitude: order.delivererLongitude,
+                                }
+                              : null
+                          }
+                          status={order.status}
+                          className="h-48"
                         />
-                      )}
-                    </>
-                  }
-                >
-                  {isTrackingOrderStatus(order.status) && (
-                    <div className="mt-3 space-y-2">
-                      <DeliveryMap
-                        business={{
-                          name: order.business.name,
-                          latitude: order.business.latitude,
-                          longitude: order.business.longitude,
-                        }}
-                        destination={{
-                          latitude: order.deliveryLatitude,
-                          longitude: order.deliveryLongitude,
-                        }}
-                        courier={
-                          order.delivererLatitude !== null &&
-                          order.delivererLongitude !== null
-                            ? {
-                                latitude: order.delivererLatitude,
-                                longitude: order.delivererLongitude,
-                              }
-                            : null
-                        }
-                        status={order.status}
-                        className="h-48"
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                        <span>
-                          {order.status === "ACCEPTED" ||
-                          order.status === "AT_BUSINESS"
-                            ? "Le livreur se dirige vers la boutique"
-                            : order.status === "IN_TRANSIT"
-                              ? "Le colis est en route vers vous"
-                              : "Le livreur est sur place"}
-                        </span>
-                        <span>
-                          Suivi en direct · actualisation 4 s
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                          <span>
+                            {order.status === "ACCEPTED" ||
+                            order.status === "AT_BUSINESS"
+                              ? "Le livreur se dirige vers la boutique"
+                              : order.status === "IN_TRANSIT"
+                                ? "Le colis est en route vers vous"
+                                : "Le livreur est sur place"}
+                          </span>
+                          <span>
+                            Suivi en direct · actualisation 4 s
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </OrderCard>
+                    )}
+                  </OrderCard>
+                </div>
               );
             })}
           </div>

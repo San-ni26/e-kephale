@@ -335,6 +335,29 @@ export function Feed() {
     root.scrollTo({ top: root.clientHeight * index, behavior: "smooth" });
   }
 
+  // Lien profond depuis une notification push : ?reel=<id>.
+  const deepLinkReelHandledRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkReelHandledRef.current || loading || error || reels.length === 0) {
+      return;
+    }
+    const requested = new URLSearchParams(window.location.search).get("reel");
+    if (!requested) {
+      deepLinkReelHandledRef.current = true;
+      return;
+    }
+    const index = reels.findIndex((reel) => reel.id === requested);
+    if (index < 0) return;
+    deepLinkReelHandledRef.current = true;
+    setActiveIndex(index);
+    requestAnimationFrame(() => {
+      const root = containerRef.current;
+      if (root) {
+        root.scrollTo({ top: root.clientHeight * index, behavior: "auto" });
+      }
+    });
+  }, [loading, error, reels]);
+
   return (
     <div className="flex h-full min-h-0 lg:justify-center lg:gap-8 lg:px-6 lg:py-3 xl:gap-12">
       {/* Vertical snap feed */}

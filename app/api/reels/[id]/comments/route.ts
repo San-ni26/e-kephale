@@ -2,6 +2,7 @@ import { connection, NextResponse } from "next/server";
 
 import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
+import { notifyReelComment } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -99,7 +100,7 @@ export async function POST(request: Request, { params }: RouteParams) {
 
   const reel = await prisma.reel.findUnique({
     where: { id },
-    select: { id: true },
+    select: { id: true, userId: true },
   });
   if (!reel) {
     return NextResponse.json({ error: "Reel introuvable." }, { status: 404 });
@@ -113,6 +114,18 @@ export async function POST(request: Request, { params }: RouteParams) {
     },
     include: { user: { select: { id: true, name: true } } },
   });
+
+  if (reel.userId !== auth.user.id) {
+    await notifyReelComment({
+      reelOwnerId: reel.userId,
+      commenterName: auth.user.name ?? "Quelqu'un",
+      commenterId: auth.user.id,
+      reelId: id,
+      commentPreview: parsed.data.content.slice(0, 140),
+    }).catch((error: Error) => {
+      console.error("[reels] notification commentaire failed:", error.message);
+    });
+  }
 
   return NextResponse.json(
     {

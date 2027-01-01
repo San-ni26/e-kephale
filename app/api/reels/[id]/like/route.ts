@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAuthContext } from "@/lib/auth";
+import { notifyReelLike } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -29,7 +30,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
 
   const reel = await prisma.reel.findUnique({
     where: { id },
-    select: { id: true },
+    select: { id: true, userId: true },
   });
   if (!reel) {
     return NextResponse.json({ error: "Reel introuvable." }, { status: 404 });
@@ -46,6 +47,17 @@ export async function POST(_request: Request, { params }: RouteParams) {
       create: { reelId: id, userId: auth.user.id },
       update: {},
     });
+
+    if (reel.userId !== auth.user.id) {
+      await notifyReelLike({
+        reelOwnerId: reel.userId,
+        likerName: auth.user.name ?? "Quelqu'un",
+        likerId: auth.user.id,
+        reelId: id,
+      }).catch((error: Error) => {
+        console.error("[reels] notification like failed:", error.message);
+      });
+    }
   }
 
   const likeCount = await prisma.reelLike.count({ where: { reelId: id } });

@@ -29,6 +29,7 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/app-shell";
+import { PushNotificationToggle } from "@/components/notifications/push-notification-prompt";
 import { ActivitySection } from "@/components/settings/activity-section";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { detachDevicePushSubscription } from "@/hooks/use-push-notifications";
 import { writeCachedAuthUser } from "@/lib/auth-cache";
 import { updateCache } from "@/lib/client-cache";
 import { formatLongDate } from "@/lib/format";
@@ -642,6 +644,8 @@ export function SettingsPage() {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
+      // Ne plus recevoir les notifications de ce compte sur cet appareil.
+      await detachDevicePushSubscription();
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {
       // The cookie is cleared server-side; continue to the login screen anyway.
@@ -677,6 +681,7 @@ export function SettingsPage() {
         <ActivitySection />
         <PasswordSection />
         <AppearanceSection />
+        <PushNotificationToggle />
         <InstallSection />
 
         <Card className="border-border/70 shadow-none">

@@ -28,6 +28,7 @@ interface Notification {
 interface NotificationListProps {
   onClose: () => void;
   onMarkAllRead: () => void;
+  onNotificationRead?: () => void;
 }
 
 const NOTIFICATION_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -44,7 +45,11 @@ const NOTIFICATION_ICONS: Record<string, React.ComponentType<{ className?: strin
 /**
  * Liste déroulante des notifications de l'utilisateur.
  */
-export function NotificationList({ onClose, onMarkAllRead }: NotificationListProps) {
+export function NotificationList({
+  onClose,
+  onMarkAllRead,
+  onNotificationRead,
+}: NotificationListProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [markingAllRead, setMarkingAllRead] = useState(false);
@@ -72,12 +77,17 @@ export function NotificationList({ onClose, onMarkAllRead }: NotificationListPro
     // Marquer comme lue.
     if (!notification.isRead) {
       try {
-        await fetch(`/api/notifications/${notification.id}/read`, {
+        const response = await fetch(`/api/notifications/${notification.id}/read`, {
           method: "POST",
         });
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)),
-        );
+        if (response.ok) {
+          setNotifications((prev) =>
+            prev.map((n) =>
+              n.id === notification.id ? { ...n, isRead: true } : n,
+            ),
+          );
+          onNotificationRead?.();
+        }
       } catch (error) {
         console.error("[notifications] mark read failed:", error);
       }
@@ -88,7 +98,7 @@ export function NotificationList({ onClose, onMarkAllRead }: NotificationListPro
     switch (notification.type) {
       case "NEW_MESSAGE":
         if (data?.conversationId) {
-          router.push(`/messages?conversation=${data.conversationId}`);
+          router.push(`/messages?c=${encodeURIComponent(String(data.conversationId))}`);
         } else {
           router.push("/messages");
         }
@@ -128,11 +138,14 @@ export function NotificationList({ onClose, onMarkAllRead }: NotificationListPro
   const handleMarkAllRead = async () => {
     try {
       setMarkingAllRead(true);
-      await fetch("/api/notifications", {
+      const response = await fetch("/api/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "mark_all_read" }),
       });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, isRead: true, readAt: new Date().toISOString() })),
       );
