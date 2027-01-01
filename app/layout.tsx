@@ -29,7 +29,9 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    // Barre d'état transparente : le contenu (reel, carte) passe derrière
+    // les informations système du téléphone.
+    statusBarStyle: "black-translucent",
     title: "e-Kephale",
   },
   formatDetection: {
@@ -38,10 +40,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-  ],
+  themeColor: "transparent",
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
