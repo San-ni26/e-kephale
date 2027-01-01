@@ -4,7 +4,7 @@ e-Kephale est une application de découverte et de commerce local : un **fil de 
 
 ## 1. Navigation et expérience
 
-Une barre de navigation fixe en bas d'écran, compacte façon application mobile (`h-14`, safe-area iOS/Android plafonnée à `1rem`, fond opaque sur mobile/tablette), donne accès à cinq entrées. Sur mobile/tablette, l'**accueil** et la **carte** occupent tout l'écran : la vidéo et la carte sont collées au bord supérieur (elles passent derrière la barre d'état du téléphone, rendue transparente en PWA via `apple-mobile-web-app-status-bar-style: black-translucent` et `theme_color: transparent`), et leurs contrôles respectent `env(safe-area-inset-top)`. Les **autres écrans** réservent `env(safe-area-inset-top)` pour que leur contenu commence sous les informations du téléphone (heure, batterie, réseau).
+Une barre de navigation fixe en bas d'écran, compacte (hauteur `3.5rem`, safe-area iOS/Android plafonnée à `1rem`, fond opaque sur mobile/tablette), donne accès à cinq entrées. Sur mobile/tablette, l'**accueil** et la **carte** occupent tout l'écran : la vidéo et la carte sont collées au bord supérieur (elles passent derrière la barre d'état du téléphone, rendue transparente en PWA via `apple-mobile-web-app-status-bar-style: black-translucent` et `theme_color: transparent`), et leurs contrôles respectent `env(safe-area-inset-top)`. Les **autres écrans** réservent `env(safe-area-inset-top)` pour que leur contenu commence sous les informations du téléphone (heure, batterie, réseau).
 
 | Onglet | Route | Contenu |
 | --- | --- | --- |
