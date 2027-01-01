@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 
 import { ShopPage } from "@/components/shop/shop-page";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Boutique",
 };

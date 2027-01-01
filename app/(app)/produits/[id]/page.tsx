@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 
 import { ProductPage } from "@/components/shop/product-page";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Produit",
 };
