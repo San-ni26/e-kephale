@@ -179,7 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NotificationBell />
           </header>
         )}
-        <main className="relative min-h-0 flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <main className="relative min-h-0 flex-1 overflow-hidden lg:pb-0">
           {loading || !user ? <AuthLoading /> : children}
         </main>
 
