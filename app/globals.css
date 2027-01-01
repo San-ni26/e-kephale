@@ -91,6 +91,8 @@ html {
   text-size-adjust: 100%;
   touch-action: manipulation;
   overscroll-behavior: none;
+  /* Prendre TOUT l'écran y compris les safe areas */
+  height: 100%;
 }
 
 body {
@@ -98,6 +100,11 @@ body {
   color: var(--foreground);
   touch-action: manipulation;
   overscroll-behavior: none;
+  /* Prendre TOUT l'écran */
+  height: 100%;
+  /* Pas de margin/padding par défaut */
+  margin: 0;
+  padding: 0;
 }
 
 /* Mode PWA standalone - Ajustements spécifiques */
