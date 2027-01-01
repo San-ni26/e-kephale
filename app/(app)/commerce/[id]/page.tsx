@@ -3,8 +3,6 @@ import type { Metadata } from "next";
 
 import { CommerceDashboard } from "@/components/commerce/commerce-dashboard";
 
-export const instant = false;
-
 export const metadata: Metadata = {
   title: "Boutique",
 };

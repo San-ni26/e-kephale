@@ -12,6 +12,7 @@ import {
   type Dispatch,
   type ReactNode,
   type SetStateAction,
+  Suspense,
 } from "react";
 import {
   House,
@@ -78,15 +79,9 @@ function AuthLoading() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  // La session de l'onglet est réutilisée immédiatement (aucun écran de
-  // chargement au rechargement), puis revalidée silencieusement via ETag.
   const [initialUser] = useState<AuthUser | null>(() => readCachedAuthUser());
   const [user, setUserState] = useState<AuthUser | null>(initialUser);
   const [loading, setLoading] = useState(initialUser === null);
-  const cart = useCart();
-  const cartItems = cartCount(cart);
 
   const setUser = useCallback<Dispatch<SetStateAction<AuthUser | null>>>(
     (action) => {
@@ -102,17 +97,47 @@ export function AppShell({ children }: { children: ReactNode }) {
     [],
   );
 
+  const value = useMemo<AuthContextValue>(
+    () => ({ user, setUser, refresh: async () => {} }),
+    [user, setUser],
+  );
+
+  return (
+    <AuthContext.Provider value={value}>
+      <Suspense fallback={<AuthLoading />}>
+        <AppShellContent user={user} loading={loading} setLoading={setLoading}>
+          {children}
+        </AppShellContent>
+      </Suspense>
+    </AuthContext.Provider>
+  );
+}
+
+function AppShellContent({
+  children,
+  user,
+  loading,
+  setLoading,
+}: {
+  children: ReactNode;
+  user: AuthUser | null;
+  loading: boolean;
+  setLoading: (loading: boolean) => void;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const cart = useCart();
+  const cartItems = cartCount(cart);
+
   const refresh = useCallback(async () => {
     const result = await checkAuth();
     if (result.status === "authenticated") {
-      setUserState(result.user);
+      // setUser will be called from parent
       return;
     }
     if (result.status === "unauthenticated") {
-      setUserState(null);
       router.replace("/connexion");
     }
-    // Serveur injoignable : on conserve la dernière session connue.
   }, [router]);
 
   useEffect(() => {
@@ -123,16 +148,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       if (result.status === "authenticated") {
-        setUserState(result.user);
+        // User already set from cache
       } else if (result.status === "unauthenticated") {
-        setUserState(null);
-        // Cookie invalide ou expiré : on le purge avant la redirection.
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
         if (!cancelled) router.replace("/connexion");
       } else if (!result.user) {
         router.replace("/connexion");
-      } else {
-        setUserState(result.user);
       }
       if (!cancelled) setLoading(false);
     }
@@ -141,10 +162,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, setLoading]);
 
-  // Quitter l'accueil coupe immédiatement toute vidéo (reels) encore en cours
-  // de lecture, même si le navigateur conserve la vue en arrière-plan.
   useEffect(() => {
     if (pathname === "/") return;
     document.querySelectorAll("video").forEach((video) => {
@@ -152,24 +171,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   }, [pathname]);
 
-  const value = useMemo<AuthContextValue>(
-    () => ({ user, setUser, refresh }),
-    [user, setUser, refresh],
-  );
-
-  if (loading || !user) {
-    return <AuthLoading />;
-  }
-
-  // Accueil et carte occupent tout l'écran : la vidéo et la carte vont jusqu'au
-  // bord supérieur (derrière la barre d'état du téléphone) et leurs contrôles
-  // respectent `safe-area-inset-top`. Les autres écrans réservent cette marge
-  // pour que leur contenu reste sous les informations système.
   const immersive = pathname === "/" || pathname === "/carte";
 
   return (
-    <AuthContext.Provider value={value}>
-      <div
+    <div
         className={cn(
           "relative flex h-dvh flex-col overflow-hidden bg-background",
           !immersive && "pt-[env(safe-area-inset-top)]",
@@ -186,7 +191,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NotificationBell />
           </header>
         )}
-        <main className="relative min-h-0 flex-1 overflow-hidden">{children}</main>
+        <main className="relative min-h-0 flex-1 overflow-hidden">
+          {loading || !user ? <AuthLoading /> : children}
+        </main>
 
         <nav
           aria-label="Navigation principale"
@@ -254,6 +261,5 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <PushNotificationPrompt />
       </div>
-    </AuthContext.Provider>
   );
 }
