@@ -185,9 +185,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="Navigation principale"
-          className="fixed bottom-0 left-0 right-0 z-50 shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:static lg:border-t-0 lg:bg-transparent lg:pb-4 lg:pt-1"
+          className="fixed bottom-0 left-0 right-0 z-50 shrink-0 border-t border-border bg-background lg:static lg:border-t-0 lg:bg-transparent lg:pb-4 lg:pt-1"
         >
-          <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:shadow-lg lg:shadow-black/5">
+          <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 pb-[env(safe-area-inset-bottom)] lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
             {NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;
