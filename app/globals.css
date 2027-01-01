@@ -100,6 +100,22 @@ body {
   overscroll-behavior: none;
 }
 
+/* Mode PWA standalone - Ajustements spécifiques */
+@media (display-mode: standalone) {
+  /* Assurer que la navigation reste fixe en mode PWA sur mobile */
+  nav[aria-label="Navigation principale"] {
+    position: fixed !important;
+    bottom: 0 !important;
+  }
+  
+  /* Desktop uniquement - permettre static */
+  @media (min-width: 1024px) {
+    nav[aria-label="Navigation principale"] {
+      position: static !important;
+    }
+  }
+}
+
 /* iOS Safari zoome automatiquement au focus d'un champ dont la police est
    inférieure à 16 px : on impose 16 px sur mobile pour tous les champs. */
 @media (max-width: 767px) {
