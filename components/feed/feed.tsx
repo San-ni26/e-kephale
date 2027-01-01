@@ -362,7 +362,7 @@ export function Feed() {
             <button
               type="button"
               onClick={enableSound}
-              className="absolute left-1/2 top-[max(env(safe-area-inset-top),4.5rem)] z-30 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-black/85 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="absolute left-1/2 top-[4.5rem] z-30 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-black/85 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <Volume2 className="size-4" />
               Activer le son

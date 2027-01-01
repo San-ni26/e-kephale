@@ -159,16 +159,23 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <AuthLoading />;
   }
 
+  // Accueil et carte occupent tout l'écran sous la barre d'état du téléphone :
+  // sur mobile/tablette, la navigation flotte par-dessus le contenu au lieu de
+  // réduire sa hauteur. La marge haute `safe-area-inset-top` garantit que le
+  // contenu commence bien sous les informations système (heure, batterie, réseau).
+  const immersive = pathname === "/" || pathname === "/carte";
+
   return (
     <AuthContext.Provider value={value}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background">
-       
-
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]">
         <main className="relative min-h-0 flex-1 overflow-hidden">{children}</main>
 
         <nav
           aria-label="Navigation principale"
-          className="z-50 shrink-0 border-t border-border/60 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:border-t-0 md:bg-transparent md:pb-4 md:pt-1"
+          className={cn(
+            "z-50 shrink-0 border-t border-border/60 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:border-t-0 md:bg-transparent md:pb-4 md:pt-1",
+            immersive && "ek-immersive-nav",
+          )}
         >
           <ul className="mx-auto flex h-16 max-w-2xl items-stretch justify-around px-2 md:h-auto md:w-fit md:items-center md:gap-1 md:rounded-full md:border md:border-border/70 md:bg-background/95 md:p-1.5 md:shadow-lg md:shadow-black/5">
             {NAV_ITEMS.map((item) => {

@@ -39,6 +39,8 @@ export interface MaliMapProps {
   recenterBounds?: [[number, number], [number, number]] | null;
   /** Affiche le bouton de géolocalisation (ma position). */
   showLocate?: boolean;
+  /** Décale l'attribution au-dessus de la navigation flottante (mobile). */
+  overlayNav?: boolean;
 }
 
 function MapLifecycle() {
@@ -234,6 +236,7 @@ export function MaliMap({
   zoomControl = true,
   recenterBounds = null,
   showLocate = true,
+  overlayNav = false,
 }: MaliMapProps) {
   return (
     <div className={cn("relative h-full w-full overflow-hidden", className)}>
@@ -273,7 +276,13 @@ export function MaliMap({
         )}
         {children}
       </ActivityMapContainer>
-      <span className="pointer-events-none absolute bottom-0.5 left-1 z-[500] max-w-[calc(100%-0.5rem)] truncate rounded bg-background/70 px-1.5 py-0.5 text-[9px] leading-none text-muted-foreground backdrop-blur-sm">
+      <span
+        className={cn(
+          "pointer-events-none absolute bottom-0.5 left-1 z-[500] max-w-[calc(100%-0.5rem)] truncate rounded bg-background/70 px-1.5 py-0.5 text-[9px] leading-none text-muted-foreground backdrop-blur-sm",
+          overlayNav &&
+            "max-lg:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         © OpenStreetMap contributors
       </span>
     </div>

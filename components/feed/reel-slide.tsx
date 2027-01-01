@@ -241,8 +241,8 @@ export function ReelSlide({
         ))}
       </div> */}
 
-      {/* Top bar — collée au bord supérieur, sous la barre d'état du téléphone */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
+      {/* Top bar — sous la barre d'état du téléphone (gérée par AppShell) */}
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3 pb-3 pt-3">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-md">
           <span className="size-1.5 rounded-full bg-white" />
           Pour vous
@@ -298,8 +298,8 @@ export function ReelSlide({
         <Heart className="animate-heart-burst pointer-events-none absolute left-1/2 top-1/2 z-30 size-28 -translate-x-1/2 -translate-y-1/2 fill-white text-white drop-shadow-2xl" />
       )}
 
-      {/* Bottom overlay */}
-      <div className="absolute inset-x-0 bottom-0 z-20 space-y-3 p-4 pb-5 text-white">
+      {/* Bottom overlay — au-dessus de la navigation flottante sur mobile */}
+      <div className="absolute inset-x-0 bottom-0 z-20 space-y-3 p-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] text-white lg:pb-5">
         <div className="flex items-center gap-2.5">
           <UserAvatar
             name={reel.author.name}

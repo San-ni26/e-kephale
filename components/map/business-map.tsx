@@ -161,6 +161,7 @@ export function BusinessMap({
       zoomControl
       recenterBounds={recenterBounds}
       showLocate={false}
+      overlayNav
       className="h-full w-full"
     >
       <MapController
