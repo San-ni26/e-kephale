@@ -163,9 +163,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       <div
         className={cn(
-          "relative flex h-dvh flex-col overflow-hidden bg-background",
+          "relative flex flex-col overflow-hidden bg-background",
           !immersive && "pt-[env(safe-area-inset-top)]",
         )}
+        style={{ height: "100dvh" }}
       >
         {!immersive && (
           <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
