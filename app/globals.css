@@ -107,6 +107,17 @@ body {
   padding: 0;
 }
 
+/* Garantir que la navigation est toujours au bas sur mobile */
+@media (max-width: 1023px) {
+  nav[aria-label="Navigation principale"] {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+  }
+}
+
 /* Mode PWA standalone - Ajustements spécifiques */
 @media (display-mode: standalone) {
   /* Assurer que la navigation reste fixe en mode PWA sur mobile */
