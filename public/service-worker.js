@@ -4,7 +4,7 @@
  * Optimisé pour la performance et la consommation de données.
  */
 
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE_STATIC = `e-kephale-static-${VERSION}`;
 const CACHE_DYNAMIC = `e-kephale-dynamic-${VERSION}`;
 const CACHE_IMAGES = `e-kephale-images-${VERSION}`;
@@ -298,14 +298,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Assets statiques (JS, CSS, fonts) : Cache first
+  // Assets statiques (JS, CSS, fonts) : Network first pour toujours servir la
+  // dernière version (surtout en PWA installée), avec repli sur le cache hors
+  // ligne.
   if (
     request.destination === "script" ||
     request.destination === "style" ||
     request.destination === "font" ||
     url.pathname.match(/\.(js|css|woff|woff2|ttf)$/i)
   ) {
-    event.respondWith(cacheFirstWithNetwork(request, CACHE_STATIC));
+    event.respondWith(networkFirstWithCache(request, CACHE_STATIC));
     return;
   }
 
