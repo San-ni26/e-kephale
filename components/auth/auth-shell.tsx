@@ -83,7 +83,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="relative flex min-h-dvh flex-col bg-background">
+      <main className="relative flex flex-col bg-background" style={{ height: "100dvh" }}>
         <div className="flex items-center justify-between p-4 sm:p-6 lg:justify-end">
           <span className="flex items-center gap-2.5 lg:hidden">
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold tracking-tight text-primary-foreground">
