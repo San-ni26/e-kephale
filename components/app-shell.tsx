@@ -245,6 +245,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const immersive = pathname === "/" || pathname === "/carte";
+  // Sur iOS 27, la barre d'état d'une PWA installée prend la couleur du
+  // premier élément fixe plein écran (ici le shell). On lui donne le fond du
+  // reel (noir) et celui de la carte pour qu'elle se fonde dans le contenu
+  // au lieu de prendre la couleur du thème.
+  const immersiveBackground =
+    pathname === "/"
+      ? "#000000"
+      : pathname === "/carte"
+        ? "var(--map-edge)"
+        : undefined;
+  const immersiveKind =
+    pathname === "/" ? "reel" : pathname === "/carte" ? "map" : undefined;
   const headerTitle = headerOverride?.title ?? getPageTitle(pathname);
   const headerSubtitle = headerOverride?.subtitle;
   const backFallback = getBackFallback(pathname);
@@ -252,7 +264,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       <AppHeaderContext.Provider value={headerContextValue}>
-        <div className="app-shell flex flex-col bg-background">
+        <div
+          className="app-shell flex flex-col bg-background"
+          data-immersive={immersiveKind}
+          style={
+            immersiveBackground
+              ? { backgroundColor: immersiveBackground }
+              : undefined
+          }
+        >
           {!immersive && (
             <header className="relative z-40 flex flex-none flex-col border-b border-border/60 bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
               <div className="flex h-14 items-center gap-1 pl-1 pr-2 sm:gap-1.5 sm:pl-2 sm:pr-3">

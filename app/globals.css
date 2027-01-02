@@ -27,6 +27,9 @@
   --chart-3: 197 37% 24%;
   --chart-4: 43 74% 66%;
   --chart-5: 27 87% 67%;
+  /* Fond des tuiles OpenStreetMap (avec le filtre du thème sombre ci-dessous),
+     utilisé pour fondre la barre d'état dans la carte en PWA iOS. */
+  --map-edge: #f2efe9;
 }
 
 .dark {
@@ -53,6 +56,7 @@
   --chart-3: 30 80% 55%;
   --chart-4: 280 65% 60%;
   --chart-5: 340 75% 55%;
+  --map-edge: #c0bdb9;
 }
 
 * {
@@ -121,7 +125,13 @@ body {
   background-color: var(--background);
 }
 
-/* iOS Safari zoome automatiquement au focus d'un champ dont la police est
+/* Sur l'accueil (reel plein écran sur fond noir), la barre d'état reprend le
+   fond noir du shell : on force les icônes système en clair même en thème clair. */
+html:has(.app-shell[data-immersive="reel"]) {
+  color-scheme: dark !important;
+}
+
+/* iOS Safari zoome automatiquement au focus d'un champ dont sa police est
    inférieure à 16 px : on impose 16 px sur mobile pour tous les champs. */
 @media (max-width: 767px) {
   input:not([type="file"]),
