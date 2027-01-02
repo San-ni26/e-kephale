@@ -84,7 +84,9 @@ export async function notifyNewMessage(params: {
   return createNotification({
     userId: params.recipientId,
     type: "NEW_MESSAGE",
-    title: `Nouveau message de ${params.senderName}`,
+    // Titre minimal : uniquement le nom de l'expéditeur (pas de préfixe
+    // « Nouveau message de » ni de nom d'application).
+    title: params.senderName,
     message: params.preview,
     data: {
       conversationId: params.conversationId,
