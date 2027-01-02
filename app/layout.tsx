@@ -57,7 +57,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "transparent",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
@@ -70,13 +73,6 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-// En PWA installée sur iOS 26/27, le viewport exclut la safe-area basse
-// (~34 px) quand la barre d'état est translucide : innerHeight est plus petit
-// que la hauteur physique de l'écran, ce qui laisse une bande noire sous la
-// barre de navigation. On mesure l'écart et on expose la hauteur physique
-// dans --app-height pour que le shell remplisse tout l'écran.
-const PWA_VIEWPORT_SCRIPT = `(function(){try{var standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);if(!standalone)return;var root=document.documentElement;function sync(){var sw=window.screen?window.screen.width:0,sh=window.screen?window.screen.height:0;var portrait=window.innerHeight>=window.innerWidth;var physical=portrait?Math.max(sw,sh):Math.min(sw,sh);var inner=window.innerHeight;var diff=physical-inner;if(diff>0&&diff<=160){root.style.setProperty("--app-height",physical+"px");}else{root.style.removeProperty("--app-height");}}sync();window.addEventListener("resize",sync);window.addEventListener("orientationchange",sync);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);document.addEventListener("DOMContentLoaded",sync);window.addEventListener("load",sync);setTimeout(sync,50);setTimeout(sync,300);}catch(e){}})();`;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -84,9 +80,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: PWA_VIEWPORT_SCRIPT }} />
-      </head>
       <body className="flex min-h-full flex-col">
         <ThemeProvider
           attribute="class"
