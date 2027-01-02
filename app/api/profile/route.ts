@@ -4,6 +4,7 @@ import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext, toPublicUser } from "@/lib/auth";
 import { businessImageUrls } from "@/lib/business-images";
 import { getPrisma } from "@/lib/prisma";
+import { reelPosterUrl } from "@/lib/reel-posters";
 import type {
   FeedReel,
   ProfileBusinessSummary,
@@ -18,6 +19,7 @@ type ProfileReelRow = {
   caption: string | null;
   location: string | null;
   videoUrl: string | null;
+  posterKey: string | null;
   mimeType: string;
   createdAt: Date;
   user: { id: string; name: string | null; profileImageKey: string | null };
@@ -37,6 +39,7 @@ function toFeedReel(reel: ProfileReelRow, viewerId: string): FeedReel {
     caption: reel.caption,
     location: reel.location,
     videoUrl: reel.videoUrl ?? `/api/reels/${reel.id}/video`,
+    posterUrl: reelPosterUrl(reel),
     mimeType: reel.mimeType,
     createdAt: reel.createdAt.toISOString(),
     author: {

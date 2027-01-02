@@ -6,6 +6,8 @@ import { getAuthContext } from "@/lib/auth";
 import { imageContentTypeForKey } from "@/lib/image-upload";
 import { getPrisma } from "@/lib/prisma";
 import { getS3Bucket, getS3Client } from "@/lib/s3";
+import { thumbnailResponse } from "@/lib/server-image-thumbnails";
+import { parseThumbnailWidth } from "@/lib/thumbnails";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -47,6 +49,18 @@ export async function GET(request: Request, { params }: RouteParams) {
         { error: "Image introuvable." },
         { status: 404, headers: { "Cache-Control": "no-store" } },
       );
+    }
+
+    const width = parseThumbnailWidth(
+      new URL(request.url).searchParams.get("w"),
+    );
+    if (width) {
+      const bytes = await result.Body.transformToByteArray();
+      return await thumbnailResponse(request, {
+        bytes,
+        cacheKey: user.profileImageKey,
+        width,
+      });
     }
 
     const headers = new Headers({

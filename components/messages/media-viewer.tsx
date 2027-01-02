@@ -10,11 +10,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatMessageTime } from "@/lib/format";
+import { thumbnailUrl } from "@/lib/thumbnails";
 
 export interface MediaViewerItem {
   id: string;
   kind: "IMAGE" | "VIDEO";
   url: string;
+  posterUrl?: string | null;
   senderName: string;
   createdAt: string;
   isMine: boolean;
@@ -111,16 +113,23 @@ export function MediaViewer({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   key={activeItem.id}
-                  src={activeItem.url}
+                  src={thumbnailUrl(activeItem.url, 1280) ?? activeItem.url}
                   alt="Photo envoyée"
+                  loading="eager"
+                  decoding="async"
                   className="max-h-full max-w-full rounded-lg object-contain select-none"
                 />
               ) : (
                 <video
                   key={activeItem.id}
                   src={activeItem.url}
+                  poster={
+                    activeItem.posterUrl
+                      ? thumbnailUrl(activeItem.posterUrl, 1280) ??
+                        activeItem.posterUrl
+                      : undefined
+                  }
                   controls
-                  autoPlay
                   playsInline
                   preload="metadata"
                   className="max-h-full w-full max-w-4xl rounded-lg bg-black"

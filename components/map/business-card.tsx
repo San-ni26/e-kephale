@@ -5,6 +5,7 @@ import { Phone, Star, Store } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import type { Business } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,7 @@ export function BusinessCard({
           <span className="flex size-10 shrink-0 overflow-hidden rounded-xl bg-muted">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={business.profileImageUrl}
+              src={thumbnailUrl(business.profileImageUrl, 160) ?? business.profileImageUrl}
               alt=""
               loading="lazy"
               decoding="async"

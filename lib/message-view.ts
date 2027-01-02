@@ -7,6 +7,7 @@ export interface MessageWithSender {
   content: string;
   kind: MessageKind;
   mediaKey: string | null;
+  posterKey: string | null;
   mimeType: string | null;
   mediaSize: number | null;
   createdAt: Date;
@@ -19,6 +20,9 @@ export function toChatMessage(message: MessageWithSender, viewerId: string) {
     content: message.content,
     kind: message.kind,
     mediaUrl: message.mediaKey ? `/api/messages/${message.id}/media` : null,
+    posterUrl: message.posterKey
+      ? `/api/messages/${message.id}/media?poster=1`
+      : null,
     mimeType: message.mimeType,
     mediaSize: message.mediaSize,
     createdAt: message.createdAt.toISOString(),

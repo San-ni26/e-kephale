@@ -28,6 +28,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatFcfa } from "@/lib/geo";
 import type { FeedReel, OwnedProduct } from "@/lib/types";
+import { captureVideoPoster } from "@/lib/video-poster";
 
 const MAX_BYTES = 30 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
@@ -49,9 +50,12 @@ export function PublishDialog({
   onPublished,
 }: PublishDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const posterRequestRef = useRef(0);
   const { user } = useAuth();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
   const [productId, setProductId] = useState("none");
@@ -75,12 +79,25 @@ export function PublishDialog({
     };
   }, [previewUrl]);
 
+  useEffect(() => {
+    return () => {
+      if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
+    };
+  }, [posterPreviewUrl]);
+
+  function clearSelectedFile() {
+    posterRequestRef.current += 1;
+    setFile(null);
+    setPreviewUrl(null);
+    setPosterFile(null);
+    setPosterPreviewUrl(null);
+  }
+
   // Reset the form when the dialog closes.
   useEffect(() => {
     if (open) return;
     const timer = window.setTimeout(() => {
-      setFile(null);
-      setPreviewUrl(null);
+      clearSelectedFile();
       setCaption("");
       setLocation("");
       setProductId("none");
@@ -93,27 +110,35 @@ export function PublishDialog({
 
   function handleFile(nextFile: File | null) {
     setError(null);
+    posterRequestRef.current += 1;
+    const requestId = posterRequestRef.current;
     if (!nextFile) {
-      setFile(null);
-      setPreviewUrl(null);
+      clearSelectedFile();
       return;
     }
     if (!ALLOWED_TYPES.has(nextFile.type)) {
       setError("Format vidéo non autorisé. Utilisez MP4, MOV ou WebM.");
-      setFile(null);
-      setPreviewUrl(null);
+      clearSelectedFile();
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
     if (nextFile.size > MAX_BYTES) {
       setError("La vidéo dépasse 30 Mo. Choisissez un fichier plus léger.");
-      setFile(null);
-      setPreviewUrl(null);
+      clearSelectedFile();
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
     setFile(nextFile);
     setPreviewUrl(URL.createObjectURL(nextFile));
+    setPosterFile(null);
+    setPosterPreviewUrl(null);
+
+    // Génère la miniature immédiatement pour l'aperçu et l'upload.
+    void captureVideoPoster(nextFile).then((poster) => {
+      if (requestId !== posterRequestRef.current || !poster) return;
+      setPosterFile(poster);
+      setPosterPreviewUrl(URL.createObjectURL(poster));
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -129,6 +154,9 @@ export function PublishDialog({
     try {
       const formData = new FormData();
       formData.append("video", file);
+      if (posterFile) {
+        formData.append("poster", posterFile, posterFile.name);
+      }
       formData.append("caption", caption.trim());
       formData.append("location", location.trim());
       if (productId && productId !== "none") {
@@ -193,16 +221,17 @@ export function PublishDialog({
               <div className="relative overflow-hidden rounded-xl border border-border bg-black">
                 <video
                   src={previewUrl}
+                  poster={posterPreviewUrl ?? undefined}
                   className="mx-auto max-h-64 w-full object-contain"
                   muted
-                  loop
-                  autoPlay
+                  controls
                   playsInline
+                  preload="metadata"
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    handleFile(null);
+                    clearSelectedFile();
                     if (inputRef.current) inputRef.current.value = "";
                   }}
                   disabled={submitting}

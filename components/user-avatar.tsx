@@ -1,4 +1,5 @@
 import { getInitials } from "@/lib/format";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import { cn } from "@/lib/utils";
 
 interface UserAvatarProps {
@@ -27,7 +28,7 @@ export function UserAvatar({
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src}
+          src={thumbnailUrl(src, 160) ?? src}
           alt={alt ?? name ?? "Photo de profil"}
           loading="lazy"
           decoding="async"

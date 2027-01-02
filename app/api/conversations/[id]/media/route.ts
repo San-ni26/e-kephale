@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
+import { IMAGE_TYPES, detectImageMime } from "@/lib/image-upload";
 import {
   detectMessageMedia,
   maxBytesForMediaKind,
@@ -25,6 +26,8 @@ const KIND_LABELS = {
   VIDEO: "vidéo (30 Mo max, MP4/MOV/WebM)",
   AUDIO: "message vocal (10 Mo max)",
 } as const;
+
+const MAX_POSTER_BYTES = 3 * 1024 * 1024; // 3 Mo
 
 /**
  * POST /api/conversations/[id]/media — envoie une pièce jointe dans une
@@ -119,6 +122,28 @@ export async function POST(request: Request, { params }: RouteParams) {
   const fileName =
     file.name.trim().slice(0, 255) || `piece-jointe.${detected.extension}`;
 
+  // Miniature (poster) optionnelle pour les vidéos, générée côté client.
+  let posterBuffer: Buffer | null = null;
+  let posterExtension: string | null = null;
+  let posterMimeType: string | null = null;
+  if (detected.kind === "VIDEO") {
+    const posterField = form.get("poster");
+    if (posterField instanceof File && posterField.size > 0) {
+      if (posterField.size <= MAX_POSTER_BYTES) {
+        const candidate = Buffer.from(await posterField.arrayBuffer());
+        const detectedPoster = detectImageMime(candidate);
+        if (detectedPoster && IMAGE_TYPES[detectedPoster]) {
+          posterBuffer = candidate;
+          posterExtension = IMAGE_TYPES[detectedPoster].extension;
+          posterMimeType = detectedPoster;
+        }
+      }
+    }
+  }
+  let posterKey: string | null = posterBuffer
+    ? `messages/${id}/${auth.user.id}/${crypto.randomUUID()}-poster.${posterExtension}`
+    : null;
+
   try {
     await getS3Client().send(
       new PutObjectCommand({
@@ -129,6 +154,26 @@ export async function POST(request: Request, { params }: RouteParams) {
         ContentLength: buffer.length,
       }),
     );
+
+    if (posterBuffer && posterKey && posterMimeType) {
+      try {
+        await getS3Client().send(
+          new PutObjectCommand({
+            Bucket: getS3Bucket(),
+            Key: posterKey,
+            Body: posterBuffer,
+            ContentType: posterMimeType,
+            ContentLength: posterBuffer.length,
+          }),
+        );
+      } catch (posterError) {
+        posterKey = null;
+        console.warn(
+          "[conversations/media] poster upload failed:",
+          (posterError as Error).message,
+        );
+      }
+    }
 
     const now = new Date();
     let message;
@@ -141,6 +186,7 @@ export async function POST(request: Request, { params }: RouteParams) {
             kind: detected.kind,
             content: "",
             mediaKey: objectKey,
+            posterKey,
             mimeType: detected.mimeType,
             mediaSize: buffer.length,
           },
@@ -169,7 +215,10 @@ export async function POST(request: Request, { params }: RouteParams) {
       ]);
       message = created;
     } catch (error) {
-      await deleteS3Object(objectKey).catch(() => undefined);
+      await Promise.allSettled([
+        deleteS3Object(objectKey),
+        ...(posterKey ? [deleteS3Object(posterKey)] : []),
+      ]);
       throw error;
     }
 

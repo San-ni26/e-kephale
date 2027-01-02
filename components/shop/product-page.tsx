@@ -30,6 +30,7 @@ import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useAppHeaderTitle } from "@/lib/app-header-context";
 import { addToCart } from "@/lib/cart-store";
 import { formatFcfa } from "@/lib/geo";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import type { Business, ProductSummary } from "@/lib/types";
 
 interface ProductResponse {
@@ -203,7 +204,7 @@ export function ProductPage({ productId }: { productId: string }) {
                 <div className="aspect-[16/10] overflow-hidden rounded-xl border border-border/70 bg-muted">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={images[activeImageIndex]}
+                    src={thumbnailUrl(images[activeImageIndex], 960) ?? images[activeImageIndex]}
                     alt={`${product.name} — image ${activeImageIndex + 1}`}
                     decoding="async"
                     className="h-full w-full object-contain"
@@ -226,7 +227,7 @@ export function ProductPage({ productId }: { productId: string }) {
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={url}
+                          src={thumbnailUrl(url, 320) ?? url}
                           alt=""
                           loading="lazy"
                           decoding="async"

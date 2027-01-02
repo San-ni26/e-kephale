@@ -164,6 +164,8 @@ model Reel {
   videoUrl   String?
   /// Private S3 object key for user-uploaded videos
   storageKey String?
+  /// Clé S3 privée de la miniature (poster) générée au téléversement.
+  posterKey  String?
   mimeType   String   @default("video/mp4")
   /// Produit associé : affiche le bouton « Passer la commande » sur le reel.
   productId  String?
@@ -292,6 +294,8 @@ model Message {
   content        String      @default("")
   /// Clé S3 privée de la pièce jointe (photo, vidéo ou note vocale).
   mediaKey       String?
+  /// Clé S3 privée de la miniature (poster) d'une vidéo envoyée.
+  posterKey      String?
   mimeType       String?
   mediaSize      Int?
   createdAt      DateTime    @default(now())

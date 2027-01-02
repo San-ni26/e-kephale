@@ -68,6 +68,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { requestCurrentPosition } from "@/lib/browser-geo";
 import { BUSINESS_CATEGORIES, formatFcfa } from "@/lib/geo";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import { isTrackingOrderStatus } from "@/lib/order-status";
 import type {
   CommerceBusinessDetail,
@@ -378,8 +379,10 @@ function ProductFormDialog({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={url}
+                      src={thumbnailUrl(url, 320) ?? url}
                       alt={`Image ${index + 1} du produit`}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                     <button
@@ -1353,7 +1356,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                         <div className="aspect-[16/10] overflow-hidden rounded-lg border border-border/60 bg-muted">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={product.imageUrls[0]}
+                            src={thumbnailUrl(product.imageUrls[0], 640) ?? product.imageUrls[0]}
                             alt={product.name}
                             loading="lazy"
                             decoding="async"

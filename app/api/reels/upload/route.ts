@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
+import { IMAGE_TYPES, detectImageMime } from "@/lib/image-upload";
 import { getPrisma } from "@/lib/prisma";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { CATALOG_CHANNEL, publishRealtime } from "@/lib/realtime";
@@ -14,6 +15,7 @@ import {
 import { userProfileImageUrl } from "@/lib/user-images";
 
 const MAX_VIDEO_BYTES = 30 * 1024 * 1024; // 30 MB
+const MAX_POSTER_BYTES = 3 * 1024 * 1024; // 3 Mo
 
 const ALLOWED_TYPES: Record<
   string,
@@ -151,7 +153,28 @@ export async function POST(request: Request) {
     );
   }
 
+  // Miniature (poster) optionnelle générée côté client au moment de l'upload.
+  // Un poster invalide est ignoré pour ne jamais bloquer la publication.
+  const posterField = form.get("poster");
+  let posterBuffer: Buffer | null = null;
+  let posterExtension: string | null = null;
+  let posterMimeType: string | null = null;
+  if (posterField instanceof File && posterField.size > 0) {
+    if (posterField.size <= MAX_POSTER_BYTES) {
+      const candidate = Buffer.from(await posterField.arrayBuffer());
+      const detected = detectImageMime(candidate);
+      if (detected && IMAGE_TYPES[detected]) {
+        posterBuffer = candidate;
+        posterExtension = IMAGE_TYPES[detected].extension;
+        posterMimeType = detected;
+      }
+    }
+  }
+
   const storageKey = `reels/${auth.user.id}/${crypto.randomUUID()}.${typeInfo.extension}`;
+  let posterKey: string | null = posterBuffer
+    ? `reels/${auth.user.id}/${crypto.randomUUID()}-poster.${posterExtension}`
+    : null;
 
   try {
     await getS3Client().send(
@@ -164,6 +187,27 @@ export async function POST(request: Request) {
       }),
     );
 
+    if (posterBuffer && posterKey && posterMimeType) {
+      try {
+        await getS3Client().send(
+          new PutObjectCommand({
+            Bucket: getS3Bucket(),
+            Key: posterKey,
+            Body: posterBuffer,
+            ContentType: posterMimeType,
+            ContentLength: posterBuffer.length,
+          }),
+        );
+      } catch (posterError) {
+        // La vidéo reste publiable même si la miniature échoue.
+        posterKey = null;
+        console.warn(
+          "[reels/upload] poster upload failed:",
+          (posterError as Error).message,
+        );
+      }
+    }
+
     let reel;
     try {
       reel = await prisma.reel.create({
@@ -172,6 +216,7 @@ export async function POST(request: Request) {
           caption: caption || null,
           location: location || null,
           storageKey,
+          posterKey,
           mimeType: video.type,
           productId: linkedProduct?.id ?? null,
         },
@@ -188,7 +233,10 @@ export async function POST(request: Request) {
         },
       });
     } catch (error) {
-      await deleteS3Object(storageKey).catch(() => undefined);
+      await Promise.allSettled([
+        deleteS3Object(storageKey),
+        ...(posterKey ? [deleteS3Object(posterKey)] : []),
+      ]);
       throw error;
     }
 
@@ -215,6 +263,9 @@ export async function POST(request: Request) {
           caption: reel.caption,
           location: reel.location,
           videoUrl: `/api/reels/${reel.id}/video`,
+          posterUrl: reel.posterKey
+            ? `/api/reels/${reel.id}/poster`
+            : null,
           mimeType: reel.mimeType,
           createdAt: reel.createdAt,
           author: {

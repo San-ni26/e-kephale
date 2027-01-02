@@ -78,6 +78,7 @@ const nextConfig: NextConfig = {
     "ioredis",
     "bcryptjs",
     "web-push",
+    "sharp",
   ],
   
   experimental: {

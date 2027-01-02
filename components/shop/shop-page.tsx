@@ -29,6 +29,7 @@ import { useAppHeaderTitle } from "@/lib/app-header-context";
 import { MAX_BUSINESS_IMAGE_BYTES } from "@/lib/business-images";
 import { formatFcfa } from "@/lib/geo";
 import { IMAGE_TYPES } from "@/lib/image-upload";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import type { BusinessShop } from "@/lib/types";
 
 interface BusinessImageView {
@@ -241,7 +242,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
             {business.coverImageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={business.coverImageUrl}
+                src={thumbnailUrl(business.coverImageUrl, 1280) ?? business.coverImageUrl}
                 alt={`Bannière de ${business.name}`}
                 decoding="async"
                 className="h-full w-full object-cover"
@@ -322,7 +323,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
                   {business.profileImageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={business.profileImageUrl}
+                      src={thumbnailUrl(business.profileImageUrl, 320) ?? business.profileImageUrl}
                       alt={`Photo de profil de ${business.name}`}
                       decoding="async"
                       className="h-full w-full object-cover"
@@ -529,7 +530,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
                         <div className="aspect-[16/10]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={product.imageUrls[0]}
+                            src={thumbnailUrl(product.imageUrls[0], 640) ?? product.imageUrls[0]}
                             alt={product.name}
                             loading="lazy"
                             decoding="async"

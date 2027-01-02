@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Mic,
   Paperclip,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -40,6 +41,7 @@ import {
   MediaViewer,
   type MediaViewerItem,
 } from "@/components/messages/media-viewer";
+import { VideoThumbnail } from "@/components/media/video-thumbnail";
 import { VoiceNotePlayer } from "@/components/messages/voice-note-player";
 import { Input } from "@/components/ui/input";
 import { useCachedQuery } from "@/hooks/use-cached-query";
@@ -58,7 +60,9 @@ import type {
   MessageKind,
   UserSearchResult,
 } from "@/lib/types";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import { phoneMatchesQuery, phoneSearchDigits } from "@/lib/validation";
+import { captureVideoPoster } from "@/lib/video-poster";
 import { cn } from "@/lib/utils";
 
 function messageKindLabel(kind?: MessageKind | null): string {
@@ -553,6 +557,13 @@ export function MessagesPage() {
             });
       const formData = new FormData();
       formData.append("file", file, fileName);
+      const mime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+      if (mime.startsWith("video/")) {
+        const poster = await captureVideoPoster(file);
+        if (poster) {
+          formData.append("poster", poster, poster.name);
+        }
+      }
       const response = await fetch(`/api/conversations/${conversationId}/media`, {
         method: "POST",
         body: formData,
@@ -773,6 +784,7 @@ export function MessagesPage() {
             id: message.id,
             kind: message.kind,
             url: message.mediaUrl,
+            posterUrl: message.posterUrl,
             senderName: message.sender.name,
             createdAt: message.createdAt,
             isMine: message.isMine,
@@ -1130,7 +1142,7 @@ export function MessagesPage() {
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={message.mediaUrl}
+                                src={thumbnailUrl(message.mediaUrl, 640) ?? message.mediaUrl}
                                 alt="Photo envoyée"
                                 loading="lazy"
                                 decoding="async"
@@ -1145,20 +1157,32 @@ export function MessagesPage() {
                             </button>
                           ) : message.kind === "VIDEO" && message.mediaUrl ? (
                             <div className="relative p-1">
-                              <video
-                                src={message.mediaUrl}
-                                controls
-                                playsInline
-                                preload="metadata"
-                                className="max-h-80 w-full max-w-sm rounded-xl bg-black"
-                              />
                               <button
                                 type="button"
                                 onClick={() => setViewerMessageId(message.id)}
-                                aria-label="Regarder la vidéo en grand dans la discussion"
-                                className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                                aria-label="Regarder la vidéo dans la discussion"
+                                className="group relative block aspect-[4/5] w-56 max-w-full overflow-hidden rounded-xl bg-black text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-64"
                               >
-                                <Maximize2 className="size-3.5" />
+                                <VideoThumbnail
+                                  src={message.mediaUrl}
+                                  posterUrl={message.posterUrl}
+                                  alt="Vidéo envoyée"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20"
+                                />
+                                <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                  <span className="flex size-12 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur transition-colors group-hover:bg-black/75">
+                                    <Play className="ml-0.5 size-5 fill-white" />
+                                  </span>
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur"
+                                >
+                                  <Maximize2 className="size-3.5" />
+                                </span>
                               </button>
                             </div>
                           ) : message.kind === "AUDIO" && message.mediaUrl ? (

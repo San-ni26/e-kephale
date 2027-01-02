@@ -202,6 +202,7 @@ export function ReelSlide({
       <video
         ref={videoRef}
         src={shouldLoad ? reel.videoUrl : undefined}
+        poster={reel.posterUrl ?? undefined}
         className="absolute inset-0 h-full w-full object-cover"
         loop
         playsInline

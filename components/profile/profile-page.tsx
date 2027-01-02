@@ -29,6 +29,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/app-shell";
 import { PublishDialog } from "@/components/feed/publish-dialog";
+import { VideoThumbnail } from "@/components/media/video-thumbnail";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,6 +54,7 @@ import {
 import { formatFcfa } from "@/lib/geo";
 import { formatCount, formatLongDate, timeAgo } from "@/lib/format";
 import { IMAGE_TYPES } from "@/lib/image-upload";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import type {
   AuthUser,
   FeedReel,
@@ -82,58 +84,22 @@ function ReelTile({
   onOpen: (reel: FeedReel) => void;
   showAuthor?: boolean;
 }) {
-  const holderRef = useRef<HTMLButtonElement>(null);
-  const [visible, setVisible] = useState(
-    () => typeof IntersectionObserver === "undefined",
-  );
-
-  // Ne télécharge la métadonnée vidéo que lorsque la tuile approche du viewport.
-  useEffect(() => {
-    if (visible) return;
-    const node = holderRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [visible]);
-
   return (
     <button
-      ref={holderRef}
       type="button"
       onClick={() => onOpen(reel)}
       className="group relative aspect-[9/16] overflow-hidden rounded-xl border border-border/60 bg-black text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={reel.caption ?? `Vidéo de ${reel.author.name}`}
     >
-      {visible ? (
-        <video
-          src={reel.videoUrl}
-          muted
-          playsInline
-          preload="metadata"
-          className="h-full w-full object-cover"
-          onLoadedMetadata={(event) => {
-            try {
-              event.currentTarget.currentTime = 0.1;
-            } catch {
-              // Seeking may fail before the video is ready; the tile still renders.
-            }
-          }}
-        />
-      ) : (
-        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neutral-800 via-neutral-900 to-black text-white/30">
-          <Film className="size-6" />
-        </span>
-      )}
+      <VideoThumbnail
+        src={reel.videoUrl}
+        posterUrl={reel.posterUrl}
+        alt={reel.caption ?? `Vidéo de ${reel.author.name}`}
+      />
       <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
+      <span className="pointer-events-none absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur">
+        <Play className="ml-0.5 size-3.5 fill-white" />
+      </span>
 
       {reel.product && (
         <span className="absolute inset-x-1.5 top-1.5 truncate rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">
@@ -712,7 +678,7 @@ export function ProfilePage() {
                             {business.profileImageUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                src={business.profileImageUrl}
+                                src={thumbnailUrl(business.profileImageUrl, 160) ?? business.profileImageUrl}
                                 alt={`Photo de profil de ${business.name}`}
                                 loading="lazy"
                                 decoding="async"
@@ -861,8 +827,13 @@ export function ProfilePage() {
               <video
                 key={viewerReel.id}
                 src={viewerReel.videoUrl}
+                poster={
+                  viewerReel.posterUrl
+                    ? thumbnailUrl(viewerReel.posterUrl, 960) ??
+                      viewerReel.posterUrl
+                    : undefined
+                }
                 controls
-                autoPlay
                 loop
                 playsInline
                 preload="metadata"

@@ -3,6 +3,7 @@ import { connection, NextResponse } from "next/server";
 import { jsonWithEtag } from "@/lib/api-cache";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
+import { reelPosterUrl } from "@/lib/reel-posters";
 import { userProfileImageUrl } from "@/lib/user-images";
 
 export interface FeedReel {
@@ -10,6 +11,7 @@ export interface FeedReel {
   caption: string | null;
   location: string | null;
   videoUrl: string;
+  posterUrl: string | null;
   mimeType: string;
   createdAt: Date;
   author: { id: string; name: string; profileImageUrl: string | null };
@@ -63,6 +65,7 @@ export async function GET(request: Request) {
     caption: reel.caption,
     location: reel.location,
     videoUrl: reel.videoUrl ?? `/api/reels/${reel.id}/video`,
+    posterUrl: reelPosterUrl(reel),
     mimeType: reel.mimeType,
     createdAt: reel.createdAt,
     author: {

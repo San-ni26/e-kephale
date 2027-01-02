@@ -35,6 +35,8 @@ export interface FeedReel {
   caption: string | null;
   location: string | null;
   videoUrl: string;
+  /** Miniature (poster) statique ou servie par l'API pour affichage rapide. */
+  posterUrl: string | null;
   mimeType: string;
   createdAt: string;
   author: { id: string; name: string; profileImageUrl: string | null };
@@ -310,6 +312,8 @@ export interface ChatMessage {
   content: string;
   kind: MessageKind;
   mediaUrl: string | null;
+  /** Miniature (poster) d'une vidéo envoyée, servie par l'API. */
+  posterUrl: string | null;
   mimeType: string | null;
   mediaSize: number | null;
   createdAt: string;
