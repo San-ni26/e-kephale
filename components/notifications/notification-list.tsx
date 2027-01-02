@@ -15,7 +15,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import {
   NOTIFICATIONS_URL,
@@ -202,7 +201,7 @@ export function NotificationList({
           <p className="text-[15px]">Aucune notification</p>
         </div>
       ) : (
-        <ScrollArea className="max-h-[min(13.5rem,calc(100dvh-11rem))] w-full overscroll-contain">
+        <div className="max-h-[min(13.5rem,calc(100dvh-11rem))] w-full touch-pan-y overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
           <div className="divide-y divide-border/60">
             {notifications.map((notification) => {
               const IconComponent = NOTIFICATION_ICONS[notification.type] ?? Bell;
@@ -251,7 +250,7 @@ export function NotificationList({
               );
             })}
           </div>
-        </ScrollArea>
+        </div>
       )}
     </div>
   );

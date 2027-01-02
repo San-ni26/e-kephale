@@ -46,13 +46,13 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="relative max-w-lg py-12">
-          <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-primary-foreground/60">
+          <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-primary-foreground/85">
             Le fil local, en mouvement
           </p>
           <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-tight xl:text-5xl">
             Partagez, découvrez, échangez — près de chez vous.
           </h2>
-          <p className="mt-5 max-w-md text-sm leading-7 text-primary-foreground/70">
+          <p className="mt-5 max-w-md text-sm leading-7 text-primary-foreground/90">
             e-Kephale réunit les reels de vos commerces, une carte des bonnes
             adresses et une messagerie directe dans une seule application.
           </p>
@@ -67,7 +67,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
                   </span>
                   <div>
                     <p className="text-sm font-medium">{item.title}</p>
-                    <p className="mt-0.5 text-xs leading-5 text-primary-foreground/60">
+                    <p className="mt-0.5 text-xs leading-5 text-primary-foreground/85">
                       {item.text}
                     </p>
                   </div>
@@ -77,7 +77,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </ul>
         </div>
 
-        <div className="relative flex items-center gap-2 text-xs text-primary-foreground/60">
+        <div className="relative flex items-center gap-2 text-xs text-primary-foreground/85">
           <ShieldCheck className="size-4" />
           Sessions chiffrées, mots de passe protégés, PWA installable.
         </div>

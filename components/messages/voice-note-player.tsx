@@ -307,7 +307,7 @@ export function VoiceNotePlayer({ src, seed, isMine }: VoiceNotePlayerProps) {
       <span
         className={cn(
           "shrink-0 text-[10px] font-medium tabular-nums tracking-tight",
-          isMine ? "text-primary-foreground/80" : "text-muted-foreground",
+          isMine ? "text-primary-foreground/90" : "text-muted-foreground",
         )}
       >
         {failed

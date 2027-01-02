@@ -83,7 +83,7 @@ export function DeliveryRegisterForm({
           <span
             className={`mt-1 block text-[11px] leading-5 ${
               mode === "independent"
-                ? "text-primary-foreground/80"
+                ? "text-primary-foreground/90"
                 : "text-muted-foreground"
             }`}
           >
@@ -107,7 +107,7 @@ export function DeliveryRegisterForm({
           <span
             className={`mt-1 block text-[11px] leading-5 ${
               mode === "matricule"
-                ? "text-primary-foreground/80"
+                ? "text-primary-foreground/90"
                 : "text-muted-foreground"
             }`}
           >
