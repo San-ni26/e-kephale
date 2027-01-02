@@ -202,7 +202,7 @@ export function NotificationList({
           <p className="text-[15px]">Aucune notification</p>
         </div>
       ) : (
-        <ScrollArea className="max-h-[min(420px,calc(100dvh-11rem))] w-full">
+        <ScrollArea className="max-h-[min(13.5rem,calc(100dvh-11rem))] w-full overscroll-contain">
           <div className="divide-y divide-border/60">
             {notifications.map((notification) => {
               const IconComponent = NOTIFICATION_ICONS[notification.type] ?? Bell;
@@ -240,7 +240,7 @@ export function NotificationList({
                         <span className="mt-1 size-2 flex-shrink-0 rounded-full bg-primary" />
                       )}
                     </div>
-                    <p className="mt-0.5 line-clamp-3 break-words text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+                    <p className="mt-0.5 line-clamp-2 break-words text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                       {notification.message}
                     </p>
                     <p className="mt-1.5 text-xs text-muted-foreground">
