@@ -4,7 +4,7 @@
  * Optimisé pour la performance et la consommation de données.
  */
 
-const VERSION = "v13";
+const VERSION = "v14";
 const CACHE_STATIC = `e-kephale-static-${VERSION}`;
 const CACHE_DYNAMIC = `e-kephale-dynamic-${VERSION}`;
 const CACHE_IMAGES = `e-kephale-images-${VERSION}`;

@@ -282,11 +282,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 />
                 {backFallback && <HeaderBackButton fallbackHref={backFallback} />}
                 <div className="min-w-0 flex-1 px-1">
-                  <h1 className="truncate text-base font-semibold leading-tight tracking-tight">
+                  <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">
                     {headerTitle}
                   </h1>
                   {headerSubtitle && (
-                    <p className="truncate text-[11px] leading-tight text-muted-foreground">
+                    <p className="truncate text-xs leading-tight text-muted-foreground">
                       {headerSubtitle}
                     </p>
                   )}
@@ -317,7 +317,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[11px] font-medium transition-colors focus:outline-none lg:h-auto lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:py-1.5 lg:text-sm",
+                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-medium transition-colors focus:outline-none lg:h-auto lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:py-1.5 lg:text-sm",
                       active
                         ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground",
@@ -336,7 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                           name={user?.name ?? user?.email}
                           src={user?.profileImageUrl}
                           className={cn(
-                            "size-7 text-[10px]",
+                            "size-7 text-[11px]",
                             active
                               ? "ring-2 ring-background"
                               : "bg-muted text-foreground",

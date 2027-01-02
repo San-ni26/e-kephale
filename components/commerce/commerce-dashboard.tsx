@@ -83,7 +83,7 @@ const DeliveryMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-48 w-full items-center justify-center rounded-xl border border-border/70 bg-muted/40 text-xs text-muted-foreground">
+      <div className="flex h-48 w-full items-center justify-center rounded-xl border border-border/70 bg-muted/40 text-[13px] text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />
         Chargement de la carte…
       </div>
@@ -365,7 +365,7 @@ function ProductFormDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label>Images du produit</Label>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-[13px] text-muted-foreground">
                 {totalImages}/{MAX_PRODUCT_IMAGES}
               </span>
             </div>
@@ -406,7 +406,7 @@ function ProductFormDialog({
                     alt={image.file.name}
                     className="h-full w-full object-cover"
                   />
-                  <span className="absolute bottom-1 left-1 rounded bg-primary px-1.5 py-0.5 text-[9px] font-medium text-primary-foreground">
+                  <span className="absolute bottom-1 left-1 rounded bg-primary px-1.5 py-0.5 text-[11px] font-medium text-primary-foreground">
                     Nouveau
                   </span>
                   <button
@@ -423,7 +423,7 @@ function ProductFormDialog({
               ))}
               {remainingSlots > 0 && (
                 <label
-                  className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-muted/30 text-[11px] text-muted-foreground transition-colors hover:bg-muted ${
+                  className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-muted/30 text-[13px] text-muted-foreground transition-colors hover:bg-muted ${
                     submitting ? "pointer-events-none opacity-50" : ""
                   }`}
                 >
@@ -440,7 +440,7 @@ function ProductFormDialog({
                 </label>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               JPEG, PNG ou WebP · 5 Mo max · {MAX_PRODUCT_IMAGES} images max.
               La première image sert de visuel principal.
             </p>
@@ -459,8 +459,8 @@ function ProductFormDialog({
           </div>
           <div className="flex items-center justify-between rounded-xl border border-border/70 p-3">
             <div>
-              <p className="text-sm font-medium">Disponible à la commande</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[15px] font-medium">Disponible à la commande</p>
+              <p className="text-[13px] text-muted-foreground">
                 Désactivez-le pour le masquer sans le supprimer.
               </p>
             </div>
@@ -587,7 +587,7 @@ function BusinessSettingsForm({
   return (
     <Card className="border-border/70 shadow-none">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2 text-lg">
           <Store className="size-4" />
           Informations de la boutique
         </CardTitle>
@@ -682,8 +682,8 @@ function BusinessSettingsForm({
           <div className="space-y-2 rounded-xl border border-border/70 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-medium">Position</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[15px] font-medium">Position</p>
+                <p className="text-[13px] text-muted-foreground">
                   Utilisée pour la distance et les frais automatiques.
                 </p>
               </div>
@@ -721,13 +721,13 @@ function BusinessSettingsForm({
           </div>
 
           <div className="space-y-3 rounded-xl border border-border/70 p-3">
-            <p className="text-sm font-medium">Facturation livraison</p>
+            <p className="text-[15px] font-medium">Facturation livraison</p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setDeliveryBilling("AUTOMATIC")}
                 aria-pressed={deliveryBilling === "AUTOMATIC"}
-                className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${
                   deliveryBilling === "AUTOMATIC"
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border hover:bg-muted"
@@ -739,7 +739,7 @@ function BusinessSettingsForm({
                 type="button"
                 onClick={() => setDeliveryBilling("MANUAL")}
                 aria-pressed={deliveryBilling === "MANUAL"}
-                className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${
                   deliveryBilling === "MANUAL"
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border hover:bg-muted"
@@ -751,7 +751,7 @@ function BusinessSettingsForm({
             {deliveryBilling === "AUTOMATIC" ? (
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="edit-base" className="text-[11px]">
+                  <Label htmlFor="edit-base" className="text-[13px]">
                     Frais de base (FCFA)
                   </Label>
                   <Input
@@ -765,7 +765,7 @@ function BusinessSettingsForm({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="edit-perkm" className="text-[11px]">
+                  <Label htmlFor="edit-perkm" className="text-[13px]">
                     Prix par km (FCFA)
                   </Label>
                   <Input
@@ -780,7 +780,7 @@ function BusinessSettingsForm({
                 </div>
               </div>
             ) : (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Le livreur saisira le montant de la livraison au moment de
                 prendre la commande.
               </p>
@@ -789,8 +789,8 @@ function BusinessSettingsForm({
 
           <div className="flex items-center justify-between rounded-xl border border-border/70 p-3">
             <div>
-              <p className="text-sm font-medium">Boutique ouverte</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[15px] font-medium">Boutique ouverte</p>
+              <p className="text-[13px] text-muted-foreground">
                 Désactivez pour suspendre les nouvelles commandes.
               </p>
             </div>
@@ -855,6 +855,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
   const [delivererPhone, setDelivererPhone] = useState("");
   const [addingDeliverer, setAddingDeliverer] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("orders");
 
   const businessSummary = detail?.business ?? null;
   useAppHeaderTitle({
@@ -1101,7 +1102,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
+      <div className="flex h-full items-center justify-center gap-2 text-[13px] text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         Chargement de la boutique…
       </div>
@@ -1111,7 +1112,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
   if (error || !detail) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-sm">{error ?? "Commerce introuvable."}</p>
+        <p className="text-[15px]">{error ?? "Commerce introuvable."}</p>
         <div className="flex gap-2">
           <Button
             size="sm"
@@ -1154,12 +1155,43 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
         </Button>
       </AppHeaderSlot>
       <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
-        <Tabs defaultValue="orders" className="gap-4">
-          <TabsList className="w-full justify-start overflow-x-auto">
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+          className="gap-4"
+        >
+          <div className="sm:hidden">
+            <Select value={activeTab} onValueChange={setActiveTab}>
+              <SelectTrigger
+                aria-label="Section du tableau de bord"
+                className="h-11 w-full rounded-xl bg-card text-[15px] font-medium"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="orders" className="py-2.5 text-[15px]">
+                  Commandes
+                  {pendingOrders.length > 0
+                    ? ` · ${pendingOrders.length} en attente`
+                    : ""}
+                </SelectItem>
+                <SelectItem value="products" className="py-2.5 text-[15px]">
+                  Produits · {products.length}
+                </SelectItem>
+                <SelectItem value="deliverers" className="py-2.5 text-[15px]">
+                  Livreurs · {deliverers.length}
+                </SelectItem>
+                <SelectItem value="settings" className="py-2.5 text-[15px]">
+                  Boutique
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <TabsList className="hidden w-full justify-start overflow-x-auto sm:inline-flex">
             <TabsTrigger value="orders">
               Commandes
               {pendingOrders.length > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500/20 px-1.5 text-[10px] text-amber-700 dark:text-amber-300">
+                <span className="ml-1 rounded-full bg-amber-500/20 px-1.5 text-[13px] text-amber-700 dark:text-amber-300">
                   {pendingOrders.length}
                 </span>
               )}
@@ -1176,7 +1208,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
           <TabsContent value="orders" className="space-y-3">
             {orders.length === 0 ? (
               <Card className="border-dashed border-border/70 shadow-none">
-                <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
+                <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-[15px] text-muted-foreground">
                   <ShoppingBag className="size-5" />
                   Aucune commande pour le moment.
                 </CardContent>
@@ -1184,7 +1216,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
             ) : (
               <>
                 {activeOrders.length > 0 && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     {activeOrders.length} commande(s) en cours ·{" "}
                     {pendingOrders.length} en attente d&apos;un livreur
                     {awaitingHandover.length > 0
@@ -1218,7 +1250,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                           </Button>
                         )}
                         {order.status === "AT_BUSINESS" && (
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-[13px] text-muted-foreground">
                             Confirmez la remise pour déclencher le trajet vers
                             le client.
                           </span>
@@ -1269,7 +1301,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                           status={order.status}
                           className="h-48"
                         />
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
                           <span>
                             {order.status === "ACCEPTED" ||
                             order.status === "AT_BUSINESS"
@@ -1288,7 +1320,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
 
           <TabsContent value="products" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Les produits disponibles sont commandables depuis la boutique et
                 les reels associés.
               </p>
@@ -1304,7 +1336,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
             </div>
             {products.length === 0 ? (
               <Card className="border-dashed border-border/70 shadow-none">
-                <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
+                <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-[15px] text-muted-foreground">
                   <Package className="size-5" />
                   Votre catalogue est vide. Ajoutez votre premier produit.
                 </CardContent>
@@ -1331,24 +1363,24 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                       )}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
+                          <p className="truncate text-[15px] font-semibold">
                             {product.name}
                           </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 text-[13px] text-muted-foreground">
                             {product.category ?? "Sans catégorie"}
                           </p>
                         </div>
-                        <span className="shrink-0 font-mono text-sm font-semibold">
+                        <span className="shrink-0 font-mono text-[15px] font-semibold">
                           {formatFcfa(product.price)}
                         </span>
                       </div>
                       {product.description && (
-                        <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
+                        <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground">
                           {product.description}
                         </p>
                       )}
                       <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
-                        <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
                           <Switch
                             size="sm"
                             checked={product.isAvailable}
@@ -1390,7 +1422,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
           <TabsContent value="deliverers" className="space-y-4">
             <Card className="border-border/70 shadow-none">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <CardTitle className="flex items-center gap-2 text-lg">
                   <Truck className="size-4" />
                   Ajouter un livreur
                 </CardTitle>
@@ -1443,7 +1475,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
 
             {deliverers.length === 0 ? (
               <Card className="border-dashed border-border/70 shadow-none">
-                <CardContent className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
+                <CardContent className="flex flex-col items-center gap-2 py-8 text-center text-[15px] text-muted-foreground">
                   <Truck className="size-5" />
                   Aucun livreur rattaché à cette boutique.
                 </CardContent>
@@ -1457,10 +1489,10 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                   >
                     <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
+                        <p className="truncate text-[15px] font-semibold">
                           {deliverer.name}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[13px] text-muted-foreground">
                           {deliverer.phone}
                         </p>
                       </div>
@@ -1468,14 +1500,14 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
                         <button
                           type="button"
                           onClick={() => void copyMatricule(deliverer.matricule)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-xs font-semibold tracking-[0.14em] transition-colors hover:bg-muted"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[13px] font-semibold tracking-[0.14em] transition-colors hover:bg-muted"
                           title="Copier le matricule"
                         >
                           {deliverer.matricule}
                           <Copy className="size-3" />
                         </button>
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                          className={`rounded-full border px-2 py-0.5 text-[12px] ${
                             deliverer.linked
                               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                               : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"

@@ -78,7 +78,12 @@ export function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 p-0">
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        collisionPadding={8}
+        className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border-border/60 p-0 shadow-xl outline-none"
+      >
         <NotificationList
           onClose={() => setOpen(false)}
           onMarkAllRead={handleMarkAllRead}

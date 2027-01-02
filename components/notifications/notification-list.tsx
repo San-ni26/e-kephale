@@ -176,15 +176,16 @@ export function NotificationList({
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center justify-between px-4 py-3">
-        <h3 className="text-base font-semibold">Notifications</h3>
+    <div className="flex min-w-0 flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
+        <h3 className="text-[17px] font-semibold">Notifications</h3>
         {unreadCount > 0 && (
           <Button
             variant="ghost"
             size="sm"
             onClick={handleMarkAllRead}
             disabled={markingAllRead}
+            className="h-8 px-2 text-[13px]"
           >
             Tout marquer comme lu
           </Button>
@@ -198,18 +199,18 @@ export function NotificationList({
       ) : notifications.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
           <Bell className="size-12 opacity-20" />
-          <p className="text-sm">Aucune notification</p>
+          <p className="text-[15px]">Aucune notification</p>
         </div>
       ) : (
-        <ScrollArea className="max-h-[400px]">
-          <div className="divide-y">
+        <ScrollArea className="max-h-[min(420px,calc(100dvh-11rem))] w-full">
+          <div className="divide-y divide-border/60">
             {notifications.map((notification) => {
               const IconComponent = NOTIFICATION_ICONS[notification.type] ?? Bell;
               return (
                 <button
                   key={notification.id}
                   onClick={() => void handleNotificationClick(notification)}
-                  className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-accent ${
+                  className={`flex w-full min-w-0 gap-3 px-4 py-3 text-left transition-colors hover:bg-accent ${
                     !notification.isRead ? "bg-primary/5" : ""
                   }`}
                 >
@@ -227,19 +228,19 @@ export function NotificationList({
                     </div>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start justify-between gap-2">
                       <p
-                        className={`text-sm ${
+                        className={`min-w-0 break-words text-[15px] leading-snug [overflow-wrap:anywhere] ${
                           !notification.isRead ? "font-semibold" : "font-medium"
                         }`}
                       >
                         {notification.title}
                       </p>
                       {!notification.isRead && (
-                        <span className="size-2 flex-shrink-0 rounded-full bg-blue-500" />
+                        <span className="mt-1 size-2 flex-shrink-0 rounded-full bg-primary" />
                       )}
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
+                    <p className="mt-0.5 line-clamp-3 break-words text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                       {notification.message}
                     </p>
                     <p className="mt-1.5 text-xs text-muted-foreground">

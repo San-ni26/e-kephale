@@ -29,7 +29,7 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
     <Badge
       variant="outline"
       className={cn(
-        "rounded-full text-[10px] font-medium",
+        "rounded-full text-[11px] font-medium",
         ORDER_STATUS_BADGE_CLASSES[ORDER_STATUS_TONES[status]],
       )}
     >
@@ -71,12 +71,12 @@ export function OrderCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
               {order.reference}
             </span>
             <OrderStatusBadge status={order.status} />
           </div>
-          <h3 className="mt-1.5 flex items-center gap-1.5 truncate text-base font-semibold tracking-tight">
+          <h3 className="mt-1.5 flex items-center gap-1.5 truncate text-lg font-semibold tracking-tight">
             {role === "customer" ? (
               <Store className="size-4 shrink-0 text-muted-foreground" />
             ) : (
@@ -95,7 +95,7 @@ export function OrderCard({
               {title}
             </Link>
           </h3>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {role === "customer"
               ? `${order.business.address ?? "Boutique"}${order.business.city ? ` · ${order.business.city}` : ""}`
               : role === "commerce"
@@ -104,23 +104,23 @@ export function OrderCard({
           </p>
         </div>
         <div className="flex flex-col items-end gap-1 text-right">
-          <span className="text-sm font-semibold">
+          <span className="text-[15px] font-semibold">
             {order.deliveryFee === null
               ? `${formatFcfa(order.total)} + livraison`
               : formatFcfa(order.total)}
           </span>
-          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Clock className="size-3" />
             {formatMessageTime(order.createdAt)}
           </span>
         </div>
       </div>
 
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">
+      <p className="mt-2 text-sm leading-5 text-muted-foreground">
         {ORDER_STATUS_DESCRIPTIONS[order.status]}
       </p>
 
-      <div className="mt-3 space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
+      <div className="mt-3 space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-3 text-sm">
         {order.items.map((item) => (
           <div key={item.id} className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -145,7 +145,7 @@ export function OrderCard({
           <div className="flex items-center justify-between text-muted-foreground">
             <span>
               Livraison{" "}
-              <span className="text-[10px]">
+              <span className="text-[11px]">
                 ({ORDER_BILLING_LABELS[order.deliveryBilling].toLowerCase()})
               </span>
             </span>
@@ -166,7 +166,7 @@ export function OrderCard({
         </div>
       </div>
 
-      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div className="flex items-start gap-2 rounded-xl border border-border/60 p-2.5">
           <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
@@ -175,7 +175,7 @@ export function OrderCard({
               {order.deliveryAddress}
               {order.deliveryCity ? `, ${order.deliveryCity}` : ""}
             </p>
-            <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground">
               Boutique ↔ client : {formatKm(order.distanceKm)}
             </p>
           </div>
@@ -229,7 +229,7 @@ export function OrderCard({
                   </a>
                 )}
                 {role === "commerce" && order.deliverer && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Livreur : {order.deliverer.name}
                   </p>
                 )}
@@ -240,7 +240,7 @@ export function OrderCard({
       </div>
 
       {order.deliveryNote && (
-        <p className="mt-2 rounded-xl border border-dashed border-border/70 p-2.5 text-xs text-muted-foreground">
+        <p className="mt-2 rounded-xl border border-dashed border-border/70 p-2.5 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">Note :</span>{" "}
           {order.deliveryNote}
         </p>
@@ -268,7 +268,7 @@ export function CallLink({
   return (
     <a
       href={`tel:${phone}`}
-      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Phone className="size-3.5" />
       {label}
