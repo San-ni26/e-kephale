@@ -106,10 +106,20 @@ body {
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Augmentation importante de la taille de base de la police */
+  font-size: 18px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 19px;
+  }
 }
 
 body {
   color: var(--foreground);
+  /* Amélioration de la lisibilité */
+  line-height: 1.65;
 }
 
 /* Bloc principal commun à tous les écrans (application et authentification) :
@@ -148,12 +158,33 @@ html:has(.app-shell[data-immersive="reel"]) {
 }
 
 /* iOS Safari zoome automatiquement au focus d'un champ dont sa police est
-   inférieure à 16 px : on impose 16 px sur mobile pour tous les champs. */
+   inférieure à 16 px : on impose 18 px sur mobile pour tous les champs. */
 @media (max-width: 767px) {
   input:not([type="file"]),
   textarea,
   select {
-    font-size: 16px !important;
+    font-size: 18px !important;
+  }
+  
+  /* Augmentation significative de la taille de police pour meilleure lisibilité mobile */
+  p, li, span, div {
+    font-size: 1.125rem; /* 18px */
+  }
+  
+  /* Titres beaucoup plus grands */
+  h1 { font-size: 2.25rem; /* 36px */ }
+  h2 { font-size: 1.875rem; /* 30px */ }
+  h3 { font-size: 1.625rem; /* 26px */ }
+  h4 { font-size: 1.375rem; /* 22px */ }
+  
+  /* Boutons et liens plus lisibles */
+  button, a {
+    font-size: 1.125rem; /* 18px */
+  }
+  
+  /* Labels et petits textes */
+  label, small, .text-sm {
+    font-size: 1rem !important; /* 16px au lieu de plus petit */
   }
 }
 
