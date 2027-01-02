@@ -299,73 +299,85 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </header>
           )}
-          <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overflow-auto">
+          <main
+            className={cn(
+              "relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overflow-auto",
+              !immersive &&
+                "pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0",
+            )}
+          >
             {loading || !user ? <AuthLoading /> : children}
           </main>
 
+          {/* Sur mobile, la navigation flotte au-dessus du contenu (style
+              WhatsApp actuel) : le reel et la carte occupent tout l'écran
+              derrière elle. Sur ordinateur, elle reste dans le flux. */}
           <nav
             aria-label="Navigation principale"
-            className="relative z-50 flex-none border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)] lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom,0px),0.5rem)] lg:static lg:z-auto lg:flex-none lg:px-0 lg:pb-0 lg:pt-1"
           >
-            <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
-            {NAV_ITEMS.map((item) => {
-              const active = isActive(pathname, item.href);
-              const Icon = item.icon;
-              return (
-                <li key={item.href} className="flex-1 lg:flex-none">
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "group flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-medium transition-colors focus:outline-none lg:h-auto lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:py-1.5 lg:text-sm",
-                      active
-                        ? "text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <span
+            <ul className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-full border border-border/60 bg-background/80 p-1.5 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.35)] backdrop-blur-2xl supports-[backdrop-filter]:bg-background/70 lg:w-fit lg:max-w-none lg:items-center lg:justify-center lg:gap-1 lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
+              {NAV_ITEMS.map((item) => {
+                const active = isActive(pathname, item.href);
+                const Icon = item.icon;
+                return (
+                  <li key={item.href} className="flex-1 lg:flex-none">
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex size-8 items-center justify-center rounded-full transition-colors",
+                        "group flex h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1.5 text-[10px] font-medium transition-colors focus:outline-none lg:h-auto lg:flex-row lg:gap-2 lg:px-4 lg:py-1.5 lg:text-sm",
                         active
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-transparent text-muted-foreground group-hover:bg-muted",
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      {item.href === "/profil" ? (
-                        <UserAvatar
-                          name={user?.name ?? user?.email}
-                          src={user?.profileImageUrl}
-                          className={cn(
-                            "size-7 text-[11px]",
-                            active
-                              ? "ring-2 ring-background"
-                              : "bg-muted text-foreground",
-                          )}
-                        />
-                      ) : (
-                        <Icon className="size-[18px]" strokeWidth={active ? 2.4 : 1.9} />
-                      )}
-                      {item.href === "/panier" && cartItems > 0 && (
-                        <span
-                          className={cn(
-                            "absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none",
-                            active
-                              ? "bg-background text-foreground ring-1 ring-foreground/20"
-                              : "bg-primary text-primary-foreground",
-                          )}
-                          aria-label={`${cartItems} article${cartItems > 1 ? "s" : ""} dans le panier`}
-                        >
-                          {cartItems > 99 ? "99+" : cartItems}
-                        </span>
-                      )}
-                    </span>
-                    <span className={cn(active && "font-semibold")}>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+                      <span
+                        className={cn(
+                          "relative flex h-7 min-w-12 items-center justify-center rounded-full transition-colors lg:min-w-7",
+                          active
+                            ? "bg-primary/15 text-primary"
+                            : "bg-transparent text-muted-foreground group-hover:bg-muted",
+                        )}
+                      >
+                        {item.href === "/profil" ? (
+                          <UserAvatar
+                            name={user?.name ?? user?.email}
+                            src={user?.profileImageUrl}
+                            className={cn(
+                              "size-6 text-[10px]",
+                              active ? "" : "bg-muted text-foreground",
+                            )}
+                          />
+                        ) : (
+                          <Icon
+                            className="size-[18px]"
+                            strokeWidth={active ? 2.3 : 1.9}
+                          />
+                        )}
+                        {item.href === "/panier" && cartItems > 0 && (
+                          <span
+                            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground ring-2 ring-background"
+                            aria-label={`${cartItems} article${cartItems > 1 ? "s" : ""} dans le panier`}
+                          >
+                            {cartItems > 99 ? "99+" : cartItems}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={cn(
+                          "leading-none",
+                          active && "font-semibold",
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
           {user && !loading && <PushNotificationPrompt />}
         </div>

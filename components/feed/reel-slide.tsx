@@ -300,8 +300,8 @@ export function ReelSlide({
         <Heart className="animate-heart-burst pointer-events-none absolute left-1/2 top-1/2 z-30 size-28 -translate-x-1/2 -translate-y-1/2 fill-white text-white drop-shadow-2xl" />
       )}
 
-      {/* Bottom overlay */}
-      <div className="absolute inset-x-0 bottom-0 z-20 space-y-3 p-4 pb-5 text-white">
+      {/* Bottom overlay — laisse passer la barre flottante en bas. */}
+      <div className="absolute inset-x-0 bottom-0 z-20 space-y-3 p-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] text-white lg:pb-5">
         <div className="flex items-center gap-2.5">
           <UserAvatar
             name={reel.author.name}
