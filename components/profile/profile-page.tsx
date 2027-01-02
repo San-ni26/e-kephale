@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarDays,
   Camera,
   Film,
   Heart,
@@ -19,7 +20,6 @@ import {
   Play,
   Plus,
   RefreshCw,
-  Settings,
   ShoppingBag,
   Store,
   Trash2,
@@ -454,142 +454,145 @@ export function ProfilePage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl app-page-bottom">
-        {/* Bannière */}
-        <div className="relative h-32 bg-gradient-to-br from-primary via-primary/80 to-primary/45 sm:h-40">
-          <div className="absolute inset-x-0 top-0 flex items-center justify-end p-3 sm:p-4">
-            <Button
-              asChild
-              size="sm"
-              variant="secondary"
-              className="border border-border/50 bg-background/85 text-foreground shadow-sm backdrop-blur hover:bg-background"
-            >
-              <Link href="/parametres">
-                <Settings />
-                Paramètres
-              </Link>
-            </Button>
-          </div>
-        </div>
+        {/* En-tête de profil compact : plus de grande bannière vide, toutes
+            les informations sont regroupées dans une seule carte. */}
+        <div className="px-4 pt-4 sm:px-6 sm:pt-6">
+          <section className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-sm">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-20 -top-24 size-56 rounded-full bg-primary/10 blur-3xl"
+            />
+            <div className="relative p-3.5 sm:p-5">
+              {/* Avatar + actions */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-3">
+                <div className="relative shrink-0">
+                  <UserAvatar
+                    name={displayName}
+                    src={profile.user.profileImageUrl}
+                    className="size-20 border-2 border-card text-xl shadow-md sm:size-24 sm:text-2xl"
+                  />
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(event) => void handleAvatarSelected(event)}
+                    disabled={uploadingAvatar || removingAvatar}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={uploadingAvatar || removingAvatar}
+                    aria-label="Changer la photo de profil"
+                    className="absolute bottom-0 right-0 flex size-7 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-md transition hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    {uploadingAvatar ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      <Camera className="size-3" />
+                    )}
+                  </button>
+                  {profile.user.profileImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveAvatar()}
+                      disabled={uploadingAvatar || removingAvatar}
+                      aria-label="Retirer la photo de profil"
+                      className="absolute -left-1 -top-1 flex size-6 items-center justify-center rounded-full border border-card bg-background/90 text-destructive shadow transition hover:bg-background disabled:opacity-60"
+                    >
+                      {removingAvatar ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Trash2 className="size-3" />
+                      )}
+                    </button>
+                  )}
+                </div>
 
-        <div className="px-4 sm:px-6">
-          {/* Avatar + actions */}
-          <div className="-mt-12 flex flex-wrap items-end justify-between gap-3 sm:-mt-14">
-            <div className="relative">
-              <UserAvatar
-                name={displayName}
-                src={profile.user.profileImageUrl}
-                className="size-24 border-4 border-background text-2xl shadow-lg sm:size-28"
-              />
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={(event) => void handleAvatarSelected(event)}
-                disabled={uploadingAvatar || removingAvatar}
-              />
-              <button
-                type="button"
-                onClick={() => avatarInputRef.current?.click()}
-                disabled={uploadingAvatar || removingAvatar}
-                aria-label="Changer la photo de profil"
-                className="absolute bottom-0.5 right-0.5 flex size-8 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md transition hover:bg-primary/90 disabled:opacity-60"
-              >
-                {uploadingAvatar ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/parametres">Modifier</Link>
+                  </Button>
+                  <Button size="sm" onClick={() => setPublishOpen(true)}>
+                    <Plus />
+                    Publier
+                  </Button>
+                </div>
+              </div>
+
+              {/* Identité */}
+              <div className="mt-3 min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <h2 className="break-words text-lg font-semibold leading-tight tracking-tight sm:text-xl">
+                    {displayName}
+                  </h2>
+                  <span className="max-w-full truncate text-xs font-medium text-muted-foreground">
+                    @{handle}
+                  </span>
+                </div>
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <CalendarDays className="size-3 shrink-0" />
+                  Membre depuis le {formatLongDate(profile.user.createdAt)}
+                </p>
+                {profile.user.bio ? (
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-5">
+                    {profile.user.bio}
+                  </p>
                 ) : (
-                  <Camera className="size-3.5" />
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    Aucune bio pour l&apos;instant.{" "}
+                    <Link
+                      href="/parametres"
+                      className="font-medium text-foreground underline-offset-4 hover:underline"
+                    >
+                      Ajouter une bio
+                    </Link>
+                  </p>
                 )}
-              </button>
-              {profile.user.profileImageUrl && (
+              </div>
+
+              {/* Statistiques */}
+              <div className="mt-4 grid grid-cols-3 divide-x divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-muted/30">
                 <button
                   type="button"
-                  onClick={() => void handleRemoveAvatar()}
-                  disabled={uploadingAvatar || removingAvatar}
-                  aria-label="Retirer la photo de profil"
-                  className="absolute -left-1 top-1 flex size-7 items-center justify-center rounded-full border border-background bg-background/90 text-destructive shadow transition hover:bg-background disabled:opacity-60"
+                  onClick={() => setFollowList("followers")}
+                  className="flex flex-col items-center gap-0.5 px-2 py-2.5 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  {removingAvatar ? (
-                    <Loader2 className="size-3 animate-spin" />
-                  ) : (
-                    <Trash2 className="size-3.5" />
-                  )}
+                  <span className="text-base font-semibold leading-tight sm:text-lg">
+                    {formatCount(profile.stats.followers)}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Abonnés
+                  </span>
                 </button>
-              )}
-            </div>
-
-            <div className="mb-1 ml-auto flex shrink-0 gap-2">
-              <Button asChild size="sm" variant="outline">
-                <Link href="/parametres">Modifier</Link>
-              </Button>
-              <Button size="sm" onClick={() => setPublishOpen(true)}>
-                <Plus />
-                Publier
-              </Button>
-            </div>
-          </div>
-
-          {/* Identité */}
-          <div className="mt-3 min-w-0">
-            <h2 className="break-words text-xl font-semibold tracking-tight">
-              {displayName}
-            </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              <span className="max-w-full truncate">@{handle}</span>
-              <span aria-hidden="true">·</span>
-              <span>Membre depuis le {formatLongDate(profile.user.createdAt)}</span>
-            </div>
-            {profile.user.bio ? (
-              <p className="mt-2 whitespace-pre-line text-sm leading-6">
-                {profile.user.bio}
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Aucune bio pour l&apos;instant.{" "}
-                <Link
-                  href="/parametres"
-                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                <button
+                  type="button"
+                  onClick={() => setFollowList("following")}
+                  className="flex flex-col items-center gap-0.5 px-2 py-2.5 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  Ajouter une bio
-                </Link>
-              </p>
-            )}
-          </div>
-
-          {/* Statistiques */}
-          <div className="mt-4 grid grid-cols-3 divide-x divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card">
-            <button
-              type="button"
-              onClick={() => setFollowList("followers")}
-              className="flex flex-col items-center gap-0.5 px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              <span className="text-lg font-semibold">
-                {formatCount(profile.stats.followers)}
-              </span>
-              <span className="text-[11px] text-muted-foreground">Abonnés</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFollowList("following")}
-              className="flex flex-col items-center gap-0.5 px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              <span className="text-lg font-semibold">
-                {formatCount(profile.stats.following)}
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                Abonnements
-              </span>
-            </button>
-            <div className="flex flex-col items-center gap-0.5 px-2 py-3">
-              <span className="text-lg font-semibold">
-                {formatCount(profile.stats.likes)}
-              </span>
-              <span className="text-[11px] text-muted-foreground">J&apos;aime</span>
+                  <span className="text-base font-semibold leading-tight sm:text-lg">
+                    {formatCount(profile.stats.following)}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Abonnements
+                  </span>
+                </button>
+                <div className="flex flex-col items-center gap-0.5 px-2 py-2.5">
+                  <span className="text-base font-semibold leading-tight sm:text-lg">
+                    {formatCount(profile.stats.likes)}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    J&apos;aime
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
+        </div>
 
-          {/* Onglets */}
-          <Tabs defaultValue="videos" className="mt-5">
+        {/* Onglets */}
+        <Tabs defaultValue="videos" className="mt-4">
+          <div className="px-4 sm:px-6">
             {/* Le conteneur défile horizontalement sur les petits écrans sans
                 rogner le soulignement de l'onglet actif. */}
             <div className="no-scrollbar overflow-x-auto border-b border-border/70 pb-1.5">
@@ -619,8 +622,9 @@ export function ProfilePage() {
                 </TabsTrigger>
               </TabsList>
             </div>
+          </div>
 
-            <TabsContent value="videos" className="mt-4">
+          <TabsContent value="videos" className="mt-3 px-4 sm:px-6">
               {profile.reels.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/70 px-4 py-10 text-center">
                   <span className="flex size-11 items-center justify-center rounded-full border border-border bg-muted/40">
@@ -652,7 +656,10 @@ export function ProfilePage() {
               )}
             </TabsContent>
 
-            <TabsContent value="shop" className="mt-4 space-y-4">
+            <TabsContent
+              value="shop"
+              className="mt-3 space-y-4 px-4 sm:px-6"
+            >
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -755,7 +762,7 @@ export function ProfilePage() {
               )}
             </TabsContent>
 
-            <TabsContent value="liked" className="mt-4">
+            <TabsContent value="liked" className="mt-3 px-4 sm:px-6">
               {profile.likedReels.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/70 px-4 py-10 text-center">
                   <span className="flex size-11 items-center justify-center rounded-full border border-border bg-muted/40">
@@ -785,7 +792,6 @@ export function ProfilePage() {
               )}
             </TabsContent>
           </Tabs>
-        </div>
       </div>
 
       <PublishDialog

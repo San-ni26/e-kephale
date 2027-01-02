@@ -4,7 +4,12 @@
  * Optimisé pour la performance et la consommation de données.
  */
 
-const VERSION = "v23";
+const VERSION = "v24";
+
+// En développement local, les assets Next.js ne sont pas servis sous des URL
+// définitivement hashées : les mettre en cache « permanent » figeait les
+// anciens CSS/JS. On n'intercepte donc aucune requête sur ces hôtes.
+const IS_DEV = ["localhost", "127.0.0.1"].includes(self.location.hostname);
 const CACHE_STATIC = `e-kephale-static-${VERSION}`;
 const CACHE_DYNAMIC = `e-kephale-dynamic-${VERSION}`;
 const CACHE_IMAGES = `e-kephale-images-${VERSION}`;
@@ -268,6 +273,12 @@ self.addEventListener("notificationclose", (event) => {
 
 // Gestion des fetch (stratégies de cache optimisées)
 self.addEventListener("fetch", (event) => {
+  // En développement, le navigateur doit toujours aller chercher le code et
+  // les styles à jour auprès du serveur Next.js.
+  if (IS_DEV) {
+    return;
+  }
+
   const { request } = event;
   const url = new URL(request.url);
 
