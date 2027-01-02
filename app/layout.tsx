@@ -42,13 +42,13 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    // Sur iOS 26/27, `black-translucent` fait dessiner par le système une
-    // bande sous la barre de navigation (~62 px, inaccessible au DOM) et
-    // raccourcit la page. Une barre d'état opaque supprime cette bande et
-    // laisse la page occuper tout l'écran jusqu'au bord bas.
-    // iOS ne lit cette balise qu'à l'installation : il faut supprimer puis
-    // ré-ajouter l'icône sur l'écran d'accueil pour en bénéficier.
-    statusBarStyle: "default",
+    // Barre d'état transparente : sur l'accueil (reel) et la carte, le contenu
+    // passe derrière les informations système (heure, batterie, réseau) et
+    // reste visible jusqu'au bord supérieur de l'écran. Les contrôles des
+    // pages réservent env(safe-area-inset-top) pour rester lisibles.
+    // iOS ne lit cette balise qu'à l'installation : supprimer puis ré-ajouter
+    // l'icône sur l'écran d'accueil pour en bénéficier.
+    statusBarStyle: "black-translucent",
     title: "e-Kephale",
   },
   formatDetection: {
@@ -57,10 +57,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  themeColor: "transparent",
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
