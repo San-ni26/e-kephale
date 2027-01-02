@@ -285,7 +285,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <nav
             aria-label="Navigation principale"
-            className="relative z-50 flex-none border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)] lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
+            className="relative z-50 flex-none border-t border-border bg-background pb-0 lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
           >
             <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
             {NAV_ITEMS.map((item) => {
