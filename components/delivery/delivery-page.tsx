@@ -13,6 +13,7 @@ import {
   Navigation,
   PhoneCall,
   RefreshCw,
+  ShoppingBag,
   Store,
   Truck,
 } from "lucide-react";
@@ -35,7 +36,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { useRealtime } from "@/hooks/use-realtime";
+import { AppHeaderSlot, useAppHeaderTitle } from "@/lib/app-header-context";
 import { requestCurrentPosition } from "@/lib/browser-geo";
 import { formatMessageTime } from "@/lib/format";
 import {
@@ -125,18 +126,28 @@ export function DeliveryPage() {
     "/api/delivery/profile",
     {
       staleMs: 60_000,
+      realtimeTypes: ["profile", "deliverers"],
+      pollMs: 60_000,
       fallbackError: "Impossible de charger votre profil livreur.",
     },
   );
   const profile = profileQuery.data?.deliverer ?? null;
   const isDeliverer = profile !== null;
   const checking = profileQuery.loading;
+
+  useAppHeaderTitle({
+    subtitle: isDeliverer
+      ? "Commandes disponibles et en cours"
+      : "Activez votre profil pour livrer",
+  });
   const ordersQuery = useCachedQuery<DeliveryOrdersPayload>(
     `delivery:orders:${user?.id ?? "anonymous"}`,
     isDeliverer ? "/api/delivery/orders" : null,
     {
       enabled: isDeliverer,
       staleMs: 10_000,
+      realtimeTypes: ["orders", "profile", "deliverers"],
+      pollMs: 15_000,
       fallbackError:
         "Impossible de charger les commandes. Vérifiez votre connexion.",
     },
@@ -151,7 +162,6 @@ export function DeliveryPage() {
   );
   const error = ordersQuery.error;
   const mutateOrders = ordersQuery.mutate;
-  const { revalidate: revalidateProfile } = profileQuery;
   const { revalidate: revalidateOrders } = ordersQuery;
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -163,20 +173,6 @@ export function DeliveryPage() {
     useState<LocationStatus>("pending");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const latestPositionRef = useRef<Coordinates | null>(null);
-
-  useRealtime(() => {
-    void revalidateProfile();
-    if (isDeliverer) void revalidateOrders();
-  });
-
-  // Repli silencieux si le flux SSE est indisponible.
-  useEffect(() => {
-    if (!isDeliverer) return;
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void revalidateOrders();
-    }, 15_000);
-    return () => window.clearInterval(interval);
-  }, [isDeliverer, revalidateOrders]);
 
   // Géolocalisation continue : tri des commandes par proximité de la boutique
   // et partage de la position avec les clients / boutiques pendant les courses.
@@ -490,46 +486,33 @@ export function DeliveryPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-              Activité
-            </p>
-            <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
-              <Truck className="size-6" />
-              Espace livreur
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Prenez les commandes, rejoignez la boutique, faites valider la
-              remise du colis puis livrez le client en suivant l&apos;itinéraire
-              routier.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                setLoadingOrders(true);
-                await revalidateOrders();
-                setLoadingOrders(false);
-              }}
-              disabled={loadingOrders}
-            >
-              {loadingOrders ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <RefreshCw />
-              )}
-              Actualiser
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/commandes">Mes achats</Link>
-            </Button>
-          </div>
-        </div>
-
+      <AppHeaderSlot name="actions">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={async () => {
+            setLoadingOrders(true);
+            await revalidateOrders();
+            setLoadingOrders(false);
+          }}
+          disabled={loadingOrders}
+          aria-label="Actualiser les commandes"
+          title="Actualiser les commandes"
+        >
+          {loadingOrders ? (
+            <Loader2 className="size-5 animate-spin" />
+          ) : (
+            <RefreshCw className="size-5" />
+          )}
+        </Button>
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/commandes" aria-label="Mes achats" title="Mes achats">
+            <ShoppingBag className="size-5" />
+          </Link>
+        </Button>
+      </AppHeaderSlot>
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         <Card className="border-border/70 shadow-none">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
             <div>

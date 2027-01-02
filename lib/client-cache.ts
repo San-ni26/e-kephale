@@ -14,6 +14,36 @@ export interface CacheEntry<T> {
 }
 
 const store = new Map<string, CacheEntry<unknown>>();
+const listeners = new Map<string, Set<() => void>>();
+const inFlight = new Map<string, Promise<RevalidateResult<unknown>>>();
+
+function notify(key: string): void {
+  const keyListeners = listeners.get(key);
+  if (!keyListeners) return;
+  for (const listener of Array.from(keyListeners)) {
+    try {
+      listener();
+    } catch (error) {
+      console.error("[cache] listener error:", error);
+    }
+  }
+}
+
+/** S'abonne aux écritures d'une clé (partage d'état entre composants). */
+export function subscribeCache(key: string, listener: () => void): () => void {
+  let keyListeners = listeners.get(key);
+  if (!keyListeners) {
+    keyListeners = new Set();
+    listeners.set(key, keyListeners);
+  }
+  keyListeners.add(listener);
+  return () => {
+    const current = listeners.get(key);
+    if (!current) return;
+    current.delete(listener);
+    if (current.size === 0) listeners.delete(key);
+  };
+}
 
 export function readCache<T>(key: string): CacheEntry<T> | null {
   return (store.get(key) as CacheEntry<T> | undefined) ?? null;
@@ -26,6 +56,7 @@ export function writeCache<T>(
 ): CacheEntry<T> {
   const entry: CacheEntry<T> = { data, updatedAt: Date.now(), etag };
   store.set(key, entry);
+  notify(key);
   return entry;
 }
 
@@ -50,8 +81,18 @@ export function isCacheFresh(entry: CacheEntry<unknown>, maxAgeMs: number): bool
 }
 
 export function clearCache(key?: string): void {
-  if (key) store.delete(key);
-  else store.clear();
+  if (key) {
+    const existed = store.delete(key);
+    for (const requestKey of Array.from(inFlight.keys())) {
+      if (requestKey.startsWith(`${key}|`)) inFlight.delete(requestKey);
+    }
+    if (existed) notify(key);
+  } else {
+    const keys = Array.from(store.keys());
+    store.clear();
+    inFlight.clear();
+    keys.forEach(notify);
+  }
 }
 
 export type RevalidateResult<T> =
@@ -63,14 +104,16 @@ export type RevalidateResult<T> =
       cached: T | null;
     };
 
-/**
- * Revalide une ressource JSON avec `If-None-Match`.
- * En cas de `304`, le cache local est conservé et son horodatage rafraîchi.
- */
-export async function revalidateCache<T>(
+function inputKey(input: RequestInfo | URL): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
+async function performRevalidate<T>(
   key: string,
   input: RequestInfo | URL,
-  init: RequestInit = {},
+  init: RequestInit,
 ): Promise<RevalidateResult<T>> {
   const current = readCache<T>(key);
   const headers = new Headers(init.headers);
@@ -111,4 +154,35 @@ export async function revalidateCache<T>(
       cached: current?.data ?? null,
     };
   }
+}
+
+/**
+ * Revalide une ressource JSON avec `If-None-Match`.
+ * En cas de `304`, le cache local est conservé et son horodatage rafraîchi.
+ * Les requêtes GET concurrentes pour la même clé/URL sont dédupliquées.
+ */
+export function revalidateCache<T>(
+  key: string,
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+): Promise<RevalidateResult<T>> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const dedupeId =
+    method === "GET" && init.body === undefined
+      ? `${key}|${inputKey(input)}`
+      : null;
+
+  if (dedupeId) {
+    const existing = inFlight.get(dedupeId);
+    if (existing) return existing as Promise<RevalidateResult<T>>;
+  }
+
+  const request = performRevalidate<T>(key, input, init);
+  if (!dedupeId) return request;
+
+  inFlight.set(dedupeId, request as Promise<RevalidateResult<unknown>>);
+  void request.finally(() => {
+    if (inFlight.get(dedupeId) === request) inFlight.delete(dedupeId);
+  });
+  return request;
 }

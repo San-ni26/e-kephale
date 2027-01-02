@@ -4,7 +4,7 @@
  * Optimisé pour la performance et la consommation de données.
  */
 
-const VERSION = "v5";
+const VERSION = "v7";
 const CACHE_STATIC = `e-kephale-static-${VERSION}`;
 const CACHE_DYNAMIC = `e-kephale-dynamic-${VERSION}`;
 const CACHE_IMAGES = `e-kephale-images-${VERSION}`;
@@ -15,6 +15,7 @@ const CACHE_VIDEOS = `e-kephale-videos-${VERSION}`;
 // authentification (elle serait mise en cache sous la forme d'une redirection).
 const PRECACHE_ASSETS = [
   "/manifest.webmanifest",
+  "/offline.html",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
 ];
@@ -280,9 +281,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Les API sont toujours servies par le réseau : jamais de cache pour les
-  // données authentifiées (notifications, abonnements push, commandes…).
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/data/")) {
+  // Les API, les payloads RSC de navigation Next.js et le service worker
+  // lui-même restent toujours servis par le réseau : jamais de cache pour les
+  // données authentifiées (notifications, messages, commandes…).
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_next/data/") ||
+    url.pathname === "/service-worker.js" ||
+    request.headers.get("RSC") === "1" ||
+    url.searchParams.has("_rsc")
+  ) {
+    return;
+  }
+
+  // Assets immuables (hashés par Next.js) et icônes : cache first permanent.
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/")
+  ) {
+    event.respondWith(cacheFirstPermanent(request, CACHE_STATIC));
+    return;
+  }
+
+  // Requêtes partielles (streaming vidéo) : le navigateur gère les plages.
+  if (request.headers.has("range")) {
     return;
   }
 
@@ -298,9 +320,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Assets statiques (JS, CSS, fonts) : Network first pour toujours servir la
-  // dernière version (surtout en PWA installée), avec repli sur le cache hors
-  // ligne.
+  // Assets non hashés (JS, CSS, fonts) : Network first avec repli cache.
   if (
     request.destination === "script" ||
     request.destination === "style" ||
@@ -311,15 +331,69 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Pages HTML : Network first avec cache fallback
-  if (request.destination === "document" || request.headers.get("accept")?.includes("text/html")) {
-    event.respondWith(networkFirstWithCache(request, CACHE_DYNAMIC));
+  // Pages HTML : Network first avec cache puis page hors ligne.
+  if (
+    request.mode === "navigate" ||
+    request.destination === "document" ||
+    request.headers.get("accept")?.includes("text/html")
+  ) {
+    event.respondWith(networkFirstDocument(request));
     return;
   }
 
   // Autres : Network only
   event.respondWith(fetch(request));
 });
+
+/**
+ * Stratégie Cache First permanente pour les ressources immuables (fichiers
+ * hashés /_next/static et icônes).
+ */
+async function cacheFirstPermanent(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  try {
+    const response = await fetch(request);
+    if (response && response.ok && response.status === 200) {
+      cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch (error) {
+    const fallback = await cache.match(request);
+    if (fallback) return fallback;
+    throw error;
+  }
+}
+
+/**
+ * Stratégie Network First pour les navigations HTML : réseau d'abord pour
+ * avoir la dernière version, puis cache de la page, puis page hors ligne.
+ */
+async function networkFirstDocument(request) {
+  try {
+    const response = await fetch(request);
+    const cacheControl = response.headers.get("cache-control") || "";
+    if (
+      response &&
+      response.ok &&
+      response.status === 200 &&
+      !cacheControl.includes("no-store")
+    ) {
+      const cache = await caches.open(CACHE_DYNAMIC);
+      cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch (error) {
+    const cache = await caches.open(CACHE_DYNAMIC);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const offline = await caches.match("/offline.html");
+    if (offline) return offline;
+    throw error;
+  }
+}
 
 /**
  * Stratégie Cache First : cherche d'abord dans le cache, sinon réseau.

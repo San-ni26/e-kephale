@@ -5,6 +5,7 @@ import { getAuthContext } from "@/lib/auth";
 import { notifyReelComment } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
+import { CATALOG_CHANNEL, publishRealtime } from "@/lib/realtime";
 import {
   firstIssueMessage,
   reelCommentSchema,
@@ -126,6 +127,8 @@ export async function POST(request: Request, { params }: RouteParams) {
       console.error("[reels] notification commentaire failed:", error.message);
     });
   }
+
+  await publishRealtime(CATALOG_CHANNEL, "reels");
 
   return NextResponse.json(
     {

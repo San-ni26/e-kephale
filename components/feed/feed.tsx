@@ -31,7 +31,8 @@ import {
 } from "@/lib/client-cache";
 import { readIDBCache, writeIDBCache } from "@/lib/indexed-db-cache";
 import { videoPreloader } from "@/lib/video-preloader";
-import { useRealtimeReels } from "@/hooks/use-realtime-db";
+import { useRealtime } from "@/hooks/use-realtime";
+import { hasRealtimeEventSince, isRealtimeConnected } from "@/lib/realtime-client";
 import { formatFcfa } from "@/lib/geo";
 import { formatCount, timeAgo } from "@/lib/format";
 import type { FeedReel } from "@/lib/types";
@@ -133,8 +134,19 @@ export function Feed() {
   useEffect(() => {
     // Essayer d'abord le cache mémoire
     const entry = readCache<FeedPayload>(cacheKey);
-    if (entry && isCacheFresh(entry, FEED_STALE_MS)) {
-      return;
+    if (entry) {
+      const connected = isRealtimeConnected();
+      const changedSinceCache = hasRealtimeEventSince(["reels"], entry.updatedAt);
+      if (!(connected && changedSinceCache)) {
+        if (isCacheFresh(entry, FEED_STALE_MS)) {
+          return;
+        }
+        // Flux temps réel connecté et aucun reel modifié depuis le cache :
+        // aucune requête nécessaire au retour sur l'accueil.
+        if (connected) {
+          return;
+        }
+      }
     }
 
     let cancelled = false;
@@ -167,16 +179,51 @@ export function Feed() {
     applyResult(result);
   }, [cacheKey, applyResult]);
 
-  // Écouter les mises à jour temps réel des reels
-  useRealtimeReels(() => {
-    // Un reel a changé (nouveau like, nouveau commentaire, nouveau reel)
-    // Recharger en arrière-plan sans spinner
-    void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
-      if (result.ok) {
-        applyReels(result.data.reels ?? []);
+  // Écouter les mises à jour temps réel des reels (nouveau reel, like, commentaire)
+  useRealtime(
+    (event) => {
+      if (
+        event.type !== "resync" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
       }
-    });
-  });
+      // Recharger en arrière-plan sans spinner.
+      void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
+        if (result.ok) {
+          applyReels(result.data.reels ?? []);
+        }
+      });
+    },
+    ["reels"],
+  );
+
+  // Retour au premier plan : rattrape un éventuel reel modifié pendant que
+  // l'onglet était masqué.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const entry = readCache<FeedPayload>(cacheKey);
+      if (entry) {
+        const connected = isRealtimeConnected();
+        const changedSinceCache = hasRealtimeEventSince(
+          ["reels"],
+          entry.updatedAt,
+        );
+        if (!(connected && changedSinceCache)) {
+          if (isCacheFresh(entry, FEED_STALE_MS)) return;
+          if (connected) return;
+        }
+      }
+      void revalidateCache<FeedPayload>(cacheKey, "/api/reels").then((result) => {
+        if (result.ok) {
+          applyReels(result.data.reels ?? []);
+        }
+      });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [cacheKey, applyReels]);
 
   // Track the reel currently visible and preload the next ones.
   useEffect(() => {

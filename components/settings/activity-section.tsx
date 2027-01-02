@@ -41,6 +41,8 @@ export function ActivitySection() {
     "/api/commerce/businesses",
     {
       staleMs: 60_000,
+      realtimeTypes: ["business", "products", "deliverers", "orders", "profile"],
+      pollMs: 60_000,
       fallbackError: "Impossible de charger votre activité.",
     },
   );
@@ -48,6 +50,8 @@ export function ActivitySection() {
     deliverer: DeliveryProfileView | null;
   }>(`delivery:profile:${userId}`, "/api/delivery/profile", {
     staleMs: 60_000,
+    realtimeTypes: ["profile", "deliverers"],
+    pollMs: 60_000,
     fallbackError: "Impossible de charger votre activité.",
   });
   const businesses = businessesQuery.data?.businesses ?? [];

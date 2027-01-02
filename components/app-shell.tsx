@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -14,6 +12,7 @@ import {
   type SetStateAction,
 } from "react";
 import {
+  ArrowLeft,
   House,
   Loader2,
   Map as MapIcon,
@@ -24,32 +23,25 @@ import {
 
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { PushNotificationPrompt } from "@/components/notifications/push-notification-prompt";
+import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 import { detachDevicePushSubscription } from "@/hooks/use-push-notifications";
+import {
+  AppHeaderContext,
+  type AppHeaderTitleOverride,
+} from "@/lib/app-header-context";
 import {
   checkAuth,
   readCachedAuthUser,
   writeCachedAuthUser,
 } from "@/lib/auth-cache";
+import { AuthContext, type AuthContextValue } from "@/lib/auth-context";
 import { cartCount, useCart } from "@/lib/cart-store";
+import { startRealtime, stopRealtime } from "@/lib/realtime-client";
 import type { AuthUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-interface AuthContextValue {
-  user: AuthUser | null;
-  setUser: Dispatch<SetStateAction<AuthUser | null>>;
-  refresh: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
-
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth doit être utilisé dans <AppShell>.");
-  }
-  return context;
-}
+export { useAuth } from "@/lib/auth-context";
 
 const NAV_ITEMS = [
   { href: "/", label: "Accueil", icon: House },
@@ -73,17 +65,59 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/messages") return "Messages";
   if (pathname === "/profil") return "Mon profil";
   if (pathname === "/parametres") return "Paramètres";
-  if (pathname === "/livraison") return "Livraisons";
-  if (pathname === "/commerce") return "Commerces";
+  if (pathname === "/livraison") return "Espace livreur";
+  if (pathname === "/commerce") return "Espace commercial";
   if (pathname.startsWith("/commerce/")) return "Tableau de bord";
   if (pathname.startsWith("/boutiques/")) return "Boutique";
   if (pathname.startsWith("/produits/")) return "Produit";
   return "e-Kephale";
 }
 
+/**
+ * Route parente utilisée par le bouton retour du header lorsque l'historique
+ * de navigation ne permet pas de revenir en arrière (lien profond, PWA…).
+ */
+function getBackFallback(pathname: string): string | null {
+  if (pathname === "/commandes") return "/panier";
+  if (pathname === "/parametres") return "/profil";
+  if (pathname === "/livraison") return "/profil";
+  if (pathname === "/commerce") return "/profil";
+  if (pathname.startsWith("/commerce/")) return "/commerce";
+  if (pathname.startsWith("/boutiques/")) return "/carte";
+  if (pathname.startsWith("/produits/")) return "/carte";
+  return null;
+}
+
+function HeaderBackButton({ fallbackHref }: { fallbackHref: string }) {
+  const router = useRouter();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="shrink-0"
+      aria-label="Retour"
+      title="Retour"
+      onClick={() => {
+        if (typeof window === "undefined") return;
+        const idx = (window.history.state as { idx?: unknown } | null)?.idx;
+        const canGoBack =
+          typeof idx === "number" ? idx > 0 : window.history.length > 1;
+        if (canGoBack) {
+          router.back();
+        } else {
+          router.push(fallbackHref);
+        }
+      }}
+    >
+      <ArrowLeft className="size-5" />
+    </Button>
+  );
+}
+
 function AuthLoading() {
   return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background">
+    <div className="flex h-full flex-col items-center justify-center gap-3 bg-background">
       <span className="flex size-11 items-center justify-center rounded-xl bg-primary text-sm font-bold tracking-tight text-primary-foreground">
         eK
       </span>
@@ -163,6 +197,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [router]);
 
+  // Un seul flux temps réel par onglet, ouvert pendant toute la session et
+  // fermé à la déconnexion.
+  const realtimeUserId = user?.id ?? null;
+  useEffect(() => {
+    if (loading || !realtimeUserId) {
+      stopRealtime();
+      return;
+    }
+    startRealtime();
+    return () => stopRealtime();
+  }, [loading, realtimeUserId]);
+
   // Quitter l'accueil coupe immédiatement toute vidéo (reels) encore en cours
   // de lecture, même si le navigateur conserve la vue en arrière-plan.
   useEffect(() => {
@@ -177,33 +223,71 @@ export function AppShell({ children }: { children: ReactNode }) {
     [user, setUser, refresh],
   );
 
+  const [headerOverride, setHeaderOverride] =
+    useState<AppHeaderTitleOverride | null>(null);
+  const [headerSlots, setHeaderSlots] = useState<{
+    left: HTMLDivElement | null;
+    actions: HTMLDivElement | null;
+  }>({ left: null, actions: null });
+  const setHeaderLeftRef = useCallback((node: HTMLDivElement | null) => {
+    setHeaderSlots((current) =>
+      current.left === node ? current : { ...current, left: node },
+    );
+  }, []);
+  const setHeaderActionsRef = useCallback((node: HTMLDivElement | null) => {
+    setHeaderSlots((current) =>
+      current.actions === node ? current : { ...current, actions: node },
+    );
+  }, []);
+  const headerContextValue = useMemo(
+    () => ({ slots: headerSlots, setTitleOverride: setHeaderOverride }),
+    [headerSlots],
+  );
+
   const immersive = pathname === "/" || pathname === "/carte";
+  const headerTitle = headerOverride?.title ?? getPageTitle(pathname);
+  const headerSubtitle = headerOverride?.subtitle;
+  const backFallback = getBackFallback(pathname);
 
   return (
     <AuthContext.Provider value={value}>
-      <div
-        className={cn(
-          "app-shell relative flex flex-col overflow-hidden bg-background",
-          !immersive && "pt-[env(safe-area-inset-top,0px)]",
-        )}
-      >
-        {!immersive && (
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-            <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
-              {getPageTitle(pathname)}
-            </h1>
-            <NotificationBell />
-          </header>
-        )}
-        <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[3.5625rem] lg:overflow-auto lg:pb-0">
-          {loading || !user ? <AuthLoading /> : children}
-        </main>
+      <AppHeaderContext.Provider value={headerContextValue}>
+        <div className="app-shell flex flex-col bg-background">
+          {!immersive && (
+            <header className="relative z-40 flex flex-none flex-col border-b border-border/60 bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
+              <div className="flex h-14 items-center gap-1 pl-1 pr-2 sm:gap-1.5 sm:pl-2 sm:pr-3">
+                <div
+                  ref={setHeaderLeftRef}
+                  className="flex shrink-0 items-center empty:hidden"
+                />
+                {backFallback && <HeaderBackButton fallbackHref={backFallback} />}
+                <div className="min-w-0 flex-1 px-1">
+                  <h1 className="truncate text-base font-semibold leading-tight tracking-tight">
+                    {headerTitle}
+                  </h1>
+                  {headerSubtitle && (
+                    <p className="truncate text-[11px] leading-tight text-muted-foreground">
+                      {headerSubtitle}
+                    </p>
+                  )}
+                </div>
+                <div
+                  ref={setHeaderActionsRef}
+                  className="flex shrink-0 items-center gap-0.5 empty:hidden"
+                />
+                <NotificationBell />
+              </div>
+            </header>
+          )}
+          <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overflow-auto">
+            {loading || !user ? <AuthLoading /> : children}
+          </main>
 
-        <nav
-          aria-label="Navigation principale"
-          className="fixed bottom-0 left-0 right-0 z-50 w-full shrink-0 border-t border-border bg-background pb-0 lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
-        >
-          <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
+          <nav
+            aria-label="Navigation principale"
+            className="relative z-50 flex-none border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)] lg:static lg:border-t-0 lg:bg-transparent lg:pb-0 lg:pt-1"
+          >
+            <ul className="mx-auto flex h-14 max-w-2xl items-stretch justify-around px-2 lg:h-auto lg:w-fit lg:items-center lg:gap-1 lg:rounded-full lg:border lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
             {NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;
@@ -263,8 +347,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
 
-        {user && !loading && <PushNotificationPrompt />}
-      </div>
+          {user && !loading && <PushNotificationPrompt />}
+        </div>
+      </AppHeaderContext.Provider>
     </AuthContext.Provider>
   );
 }

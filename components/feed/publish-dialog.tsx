@@ -60,7 +60,11 @@ export function PublishDialog({
   const productsQuery = useCachedQuery<{ products: OwnedProduct[] }>(
     `commerce:products:${user?.id ?? "anonymous"}`,
     open ? "/api/commerce/products" : null,
-    { enabled: open, staleMs: 30_000 },
+    {
+      enabled: open,
+      staleMs: 30_000,
+      realtimeTypes: ["products"],
+    },
   );
   const products = productsQuery.data?.products ?? [];
 

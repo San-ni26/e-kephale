@@ -25,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { useRealtime } from "@/hooks/use-realtime";
+import { useAppHeaderTitle } from "@/lib/app-header-context";
 import { MAX_BUSINESS_IMAGE_BYTES } from "@/lib/business-images";
 import { formatFcfa } from "@/lib/geo";
 import { IMAGE_TYPES } from "@/lib/image-upload";
@@ -61,6 +61,8 @@ export function ShopPage({ businessId }: { businessId: string }) {
     `/api/businesses/${id}`,
     {
       staleMs: 60_000,
+      realtimeTypes: ["business", "products"],
+      pollMs: 60_000,
       fallbackError:
         "Impossible de charger la boutique. Vérifiez votre connexion.",
     },
@@ -74,11 +76,17 @@ export function ShopPage({ businessId }: { businessId: string }) {
   >(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const profileInputRef = useRef<HTMLInputElement>(null);
-  const { revalidate } = shopQuery;
 
-  useRealtime(() => {
-    void revalidate();
-  });
+  useAppHeaderTitle(
+    business
+      ? {
+          title: business.name,
+          subtitle: [formatCategory(business.category), business.city]
+            .filter(Boolean)
+            .join(" · "),
+        }
+      : null,
+  );
 
   async function handleChat() {
     if (!business) return;
@@ -227,27 +235,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6 lg:pt-8">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2 text-muted-foreground hover:text-foreground"
-            asChild
-          >
-            <Link href="/carte">
-              <ArrowLeft />
-              Carte des commerces
-            </Link>
-          </Button>
-          {business.isOwner && (
-            <span className="hidden items-center gap-1.5 rounded-full border border-border/70 px-3 py-1 text-[11px] text-muted-foreground sm:inline-flex">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              Espace propriétaire
-            </span>
-          )}
-        </div>
-
+      <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-4 sm:px-6 sm:pt-5 lg:pt-6">
         <section className="overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-sm">
           <div className="relative aspect-[16/9] min-h-44 w-full overflow-hidden bg-neutral-950 sm:aspect-[21/8] sm:min-h-60">
             {business.coverImageUrl ? (
@@ -444,11 +432,14 @@ export function ShopPage({ businessId }: { businessId: string }) {
                   En pause
                 </Badge>
               )}
+              {business.isOwner && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Espace propriétaire
+                </span>
+              )}
             </div>
 
-            <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-4xl">
-              {business.name}
-            </h1>
             {business.description && (
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
                 {business.description}

@@ -11,7 +11,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
@@ -33,7 +32,7 @@ import { toast } from "sonner";
 import { formatCategory } from "@/components/map/business-card";
 import { CallLink, OrderCard } from "@/components/orders/order-card";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { useRealtime } from "@/hooks/use-realtime";
+import { AppHeaderSlot, useAppHeaderTitle } from "@/lib/app-header-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   MAX_PRODUCT_IMAGES,
@@ -831,6 +830,15 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
     `/api/commerce/businesses/${businessId}`,
     {
       staleMs: 30_000,
+      realtimeTypes: [
+        "orders",
+        "products",
+        "business",
+        "location",
+        "deliverers",
+        "profile",
+      ],
+      pollMs: 30_000,
       fallbackError:
         "Impossible de charger ce commerce. Vérifiez votre connexion.",
     },
@@ -839,7 +847,6 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
   const loading = detailQuery.loading;
   const error = detailQuery.error;
   const mutateDetail = detailQuery.mutate;
-  const { revalidate } = detailQuery;
   const [productDialog, setProductDialog] = useState<{
     open: boolean;
     product: ProductSummary | null;
@@ -849,17 +856,22 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
   const [addingDeliverer, setAddingDeliverer] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
-  useRealtime(() => {
-    void revalidate();
+  const businessSummary = detail?.business ?? null;
+  useAppHeaderTitle({
+    subtitle: businessSummary
+      ? [
+          businessSummary.name,
+          formatCategory(businessSummary.category),
+          businessSummary.city,
+          businessSummary.deliveryBilling === "AUTOMATIC"
+            ? "Livraison auto"
+            : "Livraison manuelle",
+          !businessSummary.isActive ? "En pause" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined,
   });
-
-  // Repli silencieux si le flux SSE est indisponible.
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void revalidate();
-    }, 30_000);
-    return () => window.clearInterval(interval);
-  }, [revalidate]);
 
   function updateProduct(saved: ProductSummary) {
     mutateDetail((current) => {
@@ -1130,46 +1142,18 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 mb-1"
-              asChild
-            >
-              <Link href="/commerce">
-                <ArrowLeft />
-                Espace commercial
-              </Link>
-            </Button>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-2xl font-semibold tracking-tight">
-                {business.name}
-              </h1>
-              {!business.isActive && (
-                <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
-                  En pause
-                </span>
-              )}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {formatCategory(business.category)}
-              {business.city ? ` · ${business.city}` : ""} ·{" "}
-              {business.deliveryBilling === "AUTOMATIC"
-                ? `Livraison auto (${formatFcfa(business.deliveryBaseFee)} + ${formatFcfa(business.deliveryFeePerKm)}/km)`
-                : "Livraison à facturation manuelle"}
-            </p>
-          </div>
-          <Button variant="outline" asChild>
-            <Link href={`/boutiques/${business.id}`}>
-              <Store />
-              Voir la boutique
-            </Link>
-          </Button>
-        </div>
-
+      <AppHeaderSlot name="actions">
+        <Button variant="ghost" size="icon" asChild>
+          <Link
+            href={`/boutiques/${business.id}`}
+            aria-label="Voir la boutique"
+            title="Voir la boutique"
+          >
+            <Store className="size-5" />
+          </Link>
+        </Button>
+      </AppHeaderSlot>
+      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         <Tabs defaultValue="orders" className="gap-4">
           <TabsList className="w-full justify-start overflow-x-auto">
             <TabsTrigger value="orders">

@@ -2,13 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useRealtime } from "@/hooks/use-realtime";
 import {
   isCacheFresh,
   readCache,
   revalidateCache,
+  subscribeCache,
   writeCache,
   type RevalidateResult,
 } from "@/lib/client-cache";
+import {
+  hasRealtimeEventSince,
+  isRealtimeConnected,
+  type RealtimeEvent,
+  type RealtimeMatcher,
+} from "@/lib/realtime-client";
 
 type Updater<T> = T | ((current: T) => T);
 
@@ -18,6 +26,17 @@ export interface UseCachedQueryOptions {
   enabled?: boolean;
   /** Message utilisé si le serveur est injoignable et qu'aucun cache n'existe. */
   fallbackError?: string;
+  /**
+   * Types d'événements temps réel qui invalident cette requête.
+   * Quand le flux est connecté, un retour sur la page ne déclenche aucune
+   * requête si aucun événement correspondant n'a eu lieu depuis le cache.
+   */
+  realtimeTypes?: RealtimeMatcher;
+  /**
+   * Repli par polling : ne s'exécute que si le flux temps réel n'est pas
+   * connecté et que l'onglet est visible.
+   */
+  pollMs?: number;
 }
 
 export interface CachedQueryResult<T> {
@@ -46,14 +65,23 @@ function inputKey(input: RequestInfo | URL | null): string {
   return input.url;
 }
 
+function matcherFromKey(realtimeKey: string): RealtimeMatcher | null {
+  if (realtimeKey === "") return null;
+  if (realtimeKey === "*") return "*";
+  return realtimeKey.split(",").filter(Boolean);
+}
+
 /**
- * Requête JSON mise en cache (stale-while-revalidate + ETag).
+ * Requête JSON mise en cache (stale-while-revalidate + ETag + temps réel).
  *
  * La clé et l'URL peuvent changer (ex. id de conversation) : l'état est alors
  * immédiatement réinitialisé depuis le cache correspondant. Au premier rendu,
- * la dernière donnée connue est affichée sans écran de chargement ; la
- * revalidation est silencieuse et n'échange qu'un `304 Not Modified` si la
- * ressource n'a pas changé.
+ * la dernière donnée connue est affichée sans écran de chargement.
+ *
+ * Avec `realtimeTypes`, la requête est revalidée à chaque signal correspondant
+ * reçu sur le flux partagé (et après une reconnexion). Au retour sur la page,
+ * si le flux est connecté et qu'aucun événement n'a eu lieu depuis la dernière
+ * mise à jour, aucune requête réseau n'est envoyée.
  */
 export function useCachedQuery<T>(
   cacheKey: string,
@@ -64,7 +92,19 @@ export function useCachedQuery<T>(
     staleMs = 60_000,
     enabled = true,
     fallbackError = "Impossible de charger les données.",
+    realtimeTypes,
+    pollMs,
   } = options;
+  const realtimeKey =
+    realtimeTypes === undefined
+      ? ""
+      : realtimeTypes === "*"
+        ? "*"
+        : realtimeTypes.join(",");
+  const realtimeMatcher = matcherFromKey(realtimeKey);
+  const activeRealtimeMatcher =
+    enabled && input ? realtimeMatcher : null;
+
   const effectiveKey = enabled ? cacheKey : "";
   const requestKey = `${effectiveKey}|${inputKey(enabled ? input : null)}`;
   const [state, setState] = useState<QueryState<T>>(() => {
@@ -98,6 +138,26 @@ export function useCachedQuery<T>(
       mountedRef.current = false;
     };
   }, []);
+
+  // Partage d'état : une mutation dans un composant (ex. liste de
+  // notifications) met immédiatement à jour les autres composants abonnés à
+  // la même clé de cache (ex. cloche) sans requête supplémentaire.
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribeCache(cacheKey, () => {
+      const entry = readCache<T>(cacheKey);
+      setState((current) => {
+        if (current.key !== requestKey) return current;
+        if (!entry) {
+          return current.data === null
+            ? current
+            : { ...current, data: null };
+        }
+        if (current.data === entry.data) return current;
+        return { ...current, data: entry.data, loading: false, error: null };
+      });
+    });
+  }, [enabled, cacheKey, requestKey]);
 
   const handleResult = useCallback(
     (result: RevalidateResult<T>, keyAtRequest: string) => {
@@ -137,7 +197,18 @@ export function useCachedQuery<T>(
   useEffect(() => {
     if (!enabled || !input) return;
     const entry = readCache<T>(cacheKey);
-    if (entry && isCacheFresh(entry, staleMs)) return;
+    if (entry) {
+      const matcher = matcherFromKey(realtimeKey);
+      const connected = isRealtimeConnected();
+      const changedSinceCache = matcher
+        ? hasRealtimeEventSince(matcher, entry.updatedAt)
+        : false;
+      if (!(connected && changedSinceCache)) {
+        // Flux temps réel actif : aucune donnée n'a changé depuis le cache.
+        if (isCacheFresh(entry, staleMs)) return;
+        if (connected && matcher) return;
+      }
+    }
 
     const keyAtRequest = requestKey;
     const seq = ++requestSeqRef.current;
@@ -149,7 +220,7 @@ export function useCachedQuery<T>(
     return () => {
       cancelled = true;
     };
-  }, [enabled, input, cacheKey, staleMs, requestKey, handleResult]);
+  }, [enabled, input, cacheKey, staleMs, requestKey, handleResult, realtimeKey]);
 
   const run = useCallback(
     async (
@@ -186,6 +257,59 @@ export function useCachedQuery<T>(
     () => run({ force: true, showSpinner: readCache<T>(cacheKey) === null }),
     [run, cacheKey],
   );
+
+  // Signaux temps réel : revalidation silencieuse (différée si l'onglet est
+  // masqué ; le retour au premier plan la déclenchera si un événement a été
+  // manqué).
+  const handleRealtimeEvent = useCallback(
+    (event: RealtimeEvent) => {
+      if (
+        event.type !== "resync" &&
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      void revalidate();
+    },
+    [revalidate],
+  );
+  useRealtime(handleRealtimeEvent, activeRealtimeMatcher);
+
+  // Retour au premier plan : rattrape les événements reçus pendant que
+  // l'onglet était masqué, ou revalide si le flux n'est pas connecté.
+  useEffect(() => {
+    if (!enabled || !input) return;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const entry = readCache<T>(cacheKey);
+      if (entry) {
+        const matcher = matcherFromKey(realtimeKey);
+        const connected = isRealtimeConnected();
+        const changedSinceCache = matcher
+          ? hasRealtimeEventSince(matcher, entry.updatedAt)
+          : false;
+        if (!(connected && changedSinceCache)) {
+          if (isCacheFresh(entry, staleMs)) return;
+          if (connected && matcher) return;
+        }
+      }
+      void revalidate();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [enabled, input, cacheKey, staleMs, realtimeKey, revalidate]);
+
+  // Repli par polling uniquement si le flux temps réel n'est pas connecté.
+  useEffect(() => {
+    if (!enabled || !input || !pollMs) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (isRealtimeConnected()) return;
+      void revalidate();
+    }, pollMs);
+    return () => window.clearInterval(timer);
+  }, [enabled, input, pollMs, revalidate]);
 
   const mutate = useCallback(
     (updater: Updater<T>) => {

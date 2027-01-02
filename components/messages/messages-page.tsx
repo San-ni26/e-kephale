@@ -28,7 +28,6 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/app-shell";
 import { formatCategory } from "@/components/map/business-card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,8 +43,8 @@ import {
 import { VoiceNotePlayer } from "@/components/messages/voice-note-player";
 import { Input } from "@/components/ui/input";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { useRealtime } from "@/hooks/use-realtime";
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
+import { AppHeaderSlot, useAppHeaderTitle } from "@/lib/app-header-context";
 import { getInitials, formatMessageTime, formatShortDate } from "@/lib/format";
 import {
   MAX_MESSAGE_IMAGE_BYTES,
@@ -428,6 +427,8 @@ export function MessagesPage() {
     "/api/conversations",
     {
       staleMs: 15_000,
+      realtimeTypes: ["messages"],
+      pollMs: 30_000,
       fallbackError: "Impossible de charger les discussions.",
     },
   );
@@ -437,6 +438,8 @@ export function MessagesPage() {
     {
       enabled: Boolean(activeId),
       staleMs: 5_000,
+      realtimeTypes: ["messages"],
+      pollMs: 15_000,
       fallbackError: "Impossible de charger les messages.",
     },
   );
@@ -469,7 +472,6 @@ export function MessagesPage() {
   const mutateInbox = inboxQuery.mutate;
   const mutateThread = threadQuery.mutate;
   const { revalidate: revalidateInbox } = inboxQuery;
-  const { revalidate: revalidateThread } = threadQuery;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -595,12 +597,6 @@ export function MessagesPage() {
     }).catch(() => undefined);
   }, []);
 
-  // Temps réel : recharge silencieuse de la boîte de réception et du fil ouvert.
-  useRealtime(() => {
-    void revalidateInbox();
-    if (activeIdRef.current) void revalidateThread();
-  });
-
   // Optional ?c= conversation id at mount.
   useEffect(() => {
     let cancelled = false;
@@ -638,24 +634,6 @@ export function MessagesPage() {
       };
     });
   }, [activeId, threadQuery.data, markRead, mutateInbox]);
-
-  // Repli par polling si le flux SSE est indisponible : boîte toutes les 30 s.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void revalidateInbox();
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [revalidateInbox]);
-
-  // Repli par polling du fil ouvert toutes les 15 s.
-  useEffect(() => {
-    if (!activeId) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      if (activeIdRef.current) void revalidateThread();
-    }, 15_000);
-    return () => window.clearInterval(timer);
-  }, [activeId, revalidateThread]);
 
   // Keep the latest message in view.
   useEffect(() => {
@@ -824,8 +802,41 @@ export function MessagesPage() {
           ? "Particulier"
           : "";
 
+  useAppHeaderTitle(
+    activeId ? { title: threadTitle, subtitle: threadSubtitle } : null,
+  );
+
   return (
     <div className="flex h-full min-h-0">
+      {activeId && (
+        <AppHeaderSlot name="left">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="shrink-0 lg:hidden"
+            onClick={leaveConversation}
+            aria-label="Retour aux discussions"
+            title="Retour aux discussions"
+          >
+            <ArrowLeft className="size-5" />
+          </Button>
+        </AppHeaderSlot>
+      )}
+      {effectiveScope === "personal" && (
+        <AppHeaderSlot name="actions">
+          <Button
+            type="button"
+            size="sm"
+            className={cn("gap-1.5", activeId && "hidden lg:inline-flex")}
+            onClick={() => setNewOpen(true)}
+          >
+            <Plus className="size-4" />
+            <span className="hidden sm:inline">Nouveau</span>
+            <span className="sr-only sm:hidden">Nouvelle discussion</span>
+          </Button>
+        </AppHeaderSlot>
+      )}
       {/* Conversation list */}
       <aside
         className={cn(
@@ -833,24 +844,7 @@ export function MessagesPage() {
           activeId ? "hidden" : "flex",
         )}
       >
-        <div className="space-y-3 border-b border-border/60 px-4 py-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-                Messagerie
-              </p>
-              <h1 className="mt-0.5 text-xl font-semibold tracking-tight">
-                Discussions
-              </h1>
-            </div>
-            {effectiveScope === "personal" && (
-              <Button size="sm" onClick={() => setNewOpen(true)}>
-                <Plus />
-                <span className="hidden sm:inline">Nouveau</span>
-                <span className="sr-only sm:hidden">Nouvelle discussion</span>
-              </Button>
-            )}
-          </div>
+        <div className="space-y-3 border-b border-border/60 px-4 py-3">
           {hasBusiness && (
             <div
               className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
@@ -1072,40 +1066,6 @@ export function MessagesPage() {
           </div>
         ) : (
           <>
-            <header className="flex shrink-0 items-center gap-3 border-b border-border/60 bg-background px-3 py-3 sm:px-5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0 lg:hidden"
-                onClick={leaveConversation}
-                aria-label="Retour aux discussions"
-              >
-                <ArrowLeft className="size-5" />
-              </Button>
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold">
-                {getInitials(threadTitle)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold leading-tight">
-                  {threadTitle}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-                  {threadSubtitle}
-                </p>
-              </div>
-              {threadBusiness && (
-                <Badge variant="secondary" className="hidden shrink-0 rounded-full sm:inline-flex">
-                  {threadIsBusinessOwner ? (
-                    <UserRound className="size-3" />
-                  ) : (
-                    <Store className="size-3" />
-                  )}
-                  {threadIsBusinessOwner ? "Client" : "Commerce"}
-                </Badge>
-              )}
-            </header>
-
             <div
               ref={scrollRef}
               className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6"

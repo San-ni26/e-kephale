@@ -4,13 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Check,
   Loader2,
   MapPin,
   MessageCircle,
   Minus,
-  Package,
   Plus,
   RefreshCw,
   Settings2,
@@ -27,10 +25,9 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { useRealtime } from "@/hooks/use-realtime";
+import { useAppHeaderTitle } from "@/lib/app-header-context";
 import { addToCart } from "@/lib/cart-store";
 import { formatFcfa } from "@/lib/geo";
 import type { Business, ProductSummary } from "@/lib/types";
@@ -50,6 +47,8 @@ export function ProductPage({ productId }: { productId: string }) {
     `/api/products/${id}`,
     {
       staleMs: 60_000,
+      realtimeTypes: ["products", "business"],
+      pollMs: 60_000,
       fallbackError:
         "Impossible de charger le produit. Vérifiez votre connexion.",
     },
@@ -60,11 +59,20 @@ export function ProductPage({ productId }: { productId: string }) {
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const [chatLoading, setChatLoading] = useState(false);
-  const { revalidate } = productQuery;
 
-  useRealtime(() => {
-    void revalidate();
-  });
+  useAppHeaderTitle(
+    data
+      ? {
+          title: data.product.name,
+          subtitle: [
+            data.product.business.name,
+            data.product.category || formatCategory(data.product.business.category),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }
+      : null,
+  );
 
   function handleAdd(redirect: boolean) {
     if (!data) return;
@@ -154,14 +162,7 @@ export function ProductPage({ productId }: { productId: string }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <Button variant="ghost" size="sm" className="-ml-2" asChild>
-          <Link href={`/boutiques/${business.id}`}>
-            <ArrowLeft />
-            {business.name}
-          </Link>
-        </Button>
-
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         <Card className="border-border/70 shadow-none">
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">
@@ -179,10 +180,6 @@ export function ProductPage({ productId }: { productId: string }) {
                 </Badge>
               )}
             </div>
-            <CardTitle className="mt-2 flex items-start gap-2 text-2xl">
-              <Package className="mt-1 size-5 shrink-0" />
-              {product.name}
-            </CardTitle>
             <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <Link
                 href={`/boutiques/${business.id}`}

@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  ArrowLeft,
   AtSign,
   Check,
   Download,
@@ -44,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { detachDevicePushSubscription } from "@/hooks/use-push-notifications";
+import { useAppHeaderTitle } from "@/lib/app-header-context";
 import { writeCachedAuthUser } from "@/lib/auth-cache";
 import { updateCache } from "@/lib/client-cache";
 import { formatLongDate } from "@/lib/format";
@@ -640,6 +640,10 @@ export function SettingsPage() {
   const { user } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
 
+  useAppHeaderTitle({
+    subtitle: "Profil, activité, sécurité et apparence",
+  });
+
   async function handleLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -657,26 +661,7 @@ export function SettingsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <div>
-          <Button asChild size="sm" variant="ghost" className="-ml-2 mb-2">
-            <Link href="/profil">
-              <ArrowLeft />
-              Retour au profil
-            </Link>
-          </Button>
-          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-            Compte
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            Paramètres
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Gérez votre profil, votre activité commerciale ou livreur, votre
-            sécurité et l&apos;apparence de l&apos;application.
-          </p>
-        </div>
-
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         <ProfileSection />
         <ActivitySection />
         <PasswordSection />

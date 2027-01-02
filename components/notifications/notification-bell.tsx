@@ -1,58 +1,70 @@
 "use client";
 
 import { Bell } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { useRealtimeNotifications } from "@/hooks/use-realtime-db";
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import { useRealtime } from "@/hooks/use-realtime";
+import {
+  NOTIFICATIONS_URL,
+  notificationsCacheKey,
+  type NotificationsPayload,
+} from "@/lib/notifications-shared";
 
 import { NotificationList } from "./notification-list";
 
 /**
- * Composant de cloche de notification avec badge de compteur.
- * S'intègre avec le système temps réel pour les mises à jour instantanées.
+ * Cloche de notification avec badge de compteur.
+ * Le compteur et la liste partagent le même cache et le même flux temps réel.
  */
 export function NotificationBell() {
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
 
-  const loadUnreadCount = useCallback(async () => {
-    try {
-      const res = await fetch("/api/notifications?limit=1", {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      setUnreadCount(data.unreadCount ?? 0);
-    } catch (error) {
-      console.error("[notifications] failed to load count:", error);
+  const notificationsQuery = useCachedQuery<NotificationsPayload>(
+    notificationsCacheKey(user?.id ?? "anonymous"),
+    user ? NOTIFICATIONS_URL : null,
+    {
+      enabled: Boolean(user),
+      staleMs: 15_000,
+      realtimeTypes: ["notification"],
+      pollMs: 30_000,
+    },
+  );
+  const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
+
+  // Toast uniquement pour les vraies notifications (pas pour un resync).
+  useRealtime((event) => {
+    if (event.type !== "notification") return;
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState === "hidden"
+    ) {
+      return;
     }
-  }, []);
-
-  useEffect(() => {
-    void loadUnreadCount();
-  }, [loadUnreadCount]);
-
-  const handleRealtimeNotification = useCallback(() => {
-    void loadUnreadCount();
-    // Toast pour les nouvelles notifications
     toast.info("Vous avez une nouvelle notification", {
       duration: 3000,
     });
-  }, [loadUnreadCount]);
+  }, ["notification"]);
 
-  // Écouter les notifications temps réel depuis PostgreSQL
-  useRealtimeNotifications(handleRealtimeNotification);
-
-  const handleMarkAllRead = () => {
-    setUnreadCount(0);
-  };
+  const handleMarkAllRead = useCallback(() => {
+    notificationsQuery.mutate((current) => ({
+      ...current,
+      unreadCount: 0,
+      notifications: current.notifications.map((item) => ({
+        ...item,
+        isRead: true,
+      })),
+    }));
+  }, [notificationsQuery]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -70,7 +82,6 @@ export function NotificationBell() {
         <NotificationList
           onClose={() => setOpen(false)}
           onMarkAllRead={handleMarkAllRead}
-          onNotificationRead={() => void loadUnreadCount()}
         />
       </PopoverContent>
     </Popover>

@@ -39,12 +39,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRealtime } from "@/hooks/use-realtime";
 import {
   isCacheFresh,
   readCache,
   revalidateCache,
   writeCache,
 } from "@/lib/client-cache";
+import {
+  hasRealtimeEventSince,
+  isRealtimeConnected,
+} from "@/lib/realtime-client";
 import { formatFcfa } from "@/lib/geo";
 import { formatCount, formatLongDate, timeAgo } from "@/lib/format";
 import { IMAGE_TYPES } from "@/lib/image-upload";
@@ -303,12 +308,30 @@ export function ProfilePage() {
     [cacheKey, applyProfile],
   );
 
+  // Temps réel : le profil est revalidé silencieusement quand un abonnement
+  // ou une information de profil change (ou après reconnexion).
+  useRealtime(() => {
+    void loadProfile(false, true);
+  }, ["profile"]);
+
   // Cache mémoire + ETag : le profil réapparaît instantanément au retour dans
   // la page et n'est revalidé qu'après 60 s (réponse 304 sans corps si inchangé).
   useEffect(() => {
     const entry = readCache<ProfileData>(cacheKey);
-    if (entry && isCacheFresh(entry, PROFILE_STALE_MS)) {
-      return;
+    if (entry) {
+      const connected = isRealtimeConnected();
+      const changedSinceCache = hasRealtimeEventSince(
+        ["profile"],
+        entry.updatedAt,
+      );
+      if (!(connected && changedSinceCache)) {
+        if (isCacheFresh(entry, PROFILE_STALE_MS)) {
+          return;
+        }
+        if (connected) {
+          return;
+        }
+      }
     }
 
     let cancelled = false;
@@ -468,10 +491,7 @@ export function ProfilePage() {
         {/* Bannière */}
         <div className="relative h-32 bg-gradient-to-br from-primary via-primary/70 to-muted sm:h-40">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,transparent,rgba(0,0,0,0.35))]" />
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 sm:p-4">
-            <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[11px] font-medium text-white backdrop-blur">
-              Mon profil
-            </span>
+          <div className="absolute inset-x-0 top-0 flex items-center justify-end p-3 sm:p-4">
             <Button
               asChild
               size="sm"
@@ -546,9 +566,9 @@ export function ProfilePage() {
 
           {/* Identité */}
           <div className="mt-3">
-            <h1 className="text-xl font-semibold tracking-tight">
+            <h2 className="text-xl font-semibold tracking-tight">
               {displayName}
-            </h1>
+            </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               @{handle} · Membre depuis le{" "}
               {formatLongDate(profile.user.createdAt)}

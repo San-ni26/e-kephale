@@ -83,6 +83,7 @@ export async function GET(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let closed = false;
+      let handleSubscriberClose: (() => void) | null = null;
 
       const send = (chunk: string) => {
         if (closed) return;
@@ -99,6 +100,9 @@ export async function GET(request: Request) {
         clearInterval(heartbeat);
         request.signal.removeEventListener("abort", close);
         subscriber.removeAllListeners("message");
+        if (handleSubscriberClose) {
+          subscriber.removeListener("close", handleSubscriberClose);
+        }
         subscriber.disconnect();
         try {
           controller.close();
@@ -107,12 +111,27 @@ export async function GET(request: Request) {
         }
       };
 
+      // Ping applicatif visible par le client : il alimente la détection de
+      // connexion morte (comme un heartbeat de messagerie).
       const heartbeat = setInterval(() => {
-        send(`: ping ${Date.now()}\n\n`);
+        send(
+          `data: ${JSON.stringify({ type: "ping", at: Date.now() })}\n\n`,
+        );
       }, HEARTBEAT_MS);
       cleanup = close;
 
       request.signal.addEventListener("abort", close);
+
+      // Si la connexion Redis tombe, on prévient le client : il bascule sur
+      // le repli périodique et se reconnecte plus tard (pas de flux muet).
+      handleSubscriberClose = () => {
+        if (closed) return;
+        send(
+          `data: ${JSON.stringify({ type: "unavailable", at: Date.now() })}\n\n`,
+        );
+        close();
+      };
+      subscriber.on("close", handleSubscriberClose);
 
       let subscribedToDelivery = channels.includes(DELIVERY_CHANNEL);
 

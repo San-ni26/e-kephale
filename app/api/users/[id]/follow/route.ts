@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { notifyNewFollower } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
+import { publishRealtime, userChannel } from "@/lib/realtime";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -70,6 +71,11 @@ export async function POST(_request: Request, { params }: RouteParams) {
     prisma.follow.count({ where: { followingId: id } }),
     prisma.follow.count({ where: { followerId: auth.user.id } }),
   ]);
+
+  await publishRealtime(
+    [userChannel(auth.user.id), userChannel(id)],
+    "profile",
+  );
 
   return NextResponse.json(
     {

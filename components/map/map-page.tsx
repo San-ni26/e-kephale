@@ -54,6 +54,8 @@ export function MapPage() {
     "/api/businesses",
     {
       staleMs: BUSINESSES_STALE_MS,
+      realtimeTypes: ["business"],
+      pollMs: 60_000,
       fallbackError:
         "Impossible de charger les commerces. Vérifiez votre connexion.",
     },

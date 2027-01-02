@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/card";
 import { formatCategory } from "@/components/map/business-card";
 import { useCachedQuery } from "@/hooks/use-cached-query";
+import { AppHeaderSlot, useAppHeaderTitle } from "@/lib/app-header-context";
 import type { CommerceBusinessSummary } from "@/lib/types";
 
 interface CommerceListPayload {
@@ -40,6 +41,8 @@ export function CommerceListPage() {
     "/api/commerce/businesses",
     {
       staleMs: 60_000,
+      realtimeTypes: ["business", "products", "deliverers", "orders", "profile"],
+      pollMs: 60_000,
       fallbackError:
         "Impossible de charger vos commerces. Vérifiez votre connexion.",
     },
@@ -49,35 +52,30 @@ export function CommerceListPage() {
   const error = businessesQuery.error;
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  useAppHeaderTitle({
+    subtitle: "Boutiques, produits, livreurs et commandes",
+  });
+
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-              Activité
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-              Espace commercial
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Gérez vos boutiques, vos produits, vos livreurs et vos commandes.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link href="/commandes">
-                <ShoppingBag />
-                Mes commandes
-              </Link>
-            </Button>
-            <Button onClick={() => setDialogOpen(true)}>
-              <Plus />
-              Nouveau commerce
-            </Button>
-          </div>
-        </div>
-
+      <AppHeaderSlot name="actions">
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/commandes" aria-label="Mes commandes" title="Mes commandes">
+            <ShoppingBag className="size-5" />
+          </Link>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setDialogOpen(true)}
+          aria-label="Nouveau commerce"
+          title="Nouveau commerce"
+        >
+          <Plus className="size-5" />
+        </Button>
+      </AppHeaderSlot>
+      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />

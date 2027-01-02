@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/app-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AppHeaderSlot, useAppHeaderTitle } from "@/lib/app-header-context";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -68,16 +69,32 @@ export function CartPage() {
   const count = cartCount(cart);
   const subtotal = cartSubtotal(cart);
 
+  useAppHeaderTitle({
+    subtitle:
+      count > 0
+        ? `${count} article${count > 1 ? "s" : ""} dans votre panier`
+        : "Votre panier est vide",
+  });
+
   const shopQuery = useCachedQuery<{ business: BusinessShop }>(
     `business:${businessId ?? "none"}`,
     businessId ? `/api/businesses/${businessId}` : null,
-    { enabled: Boolean(businessId), staleMs: 60_000 },
+    {
+      enabled: Boolean(businessId),
+      staleMs: 60_000,
+      realtimeTypes: ["business", "products"],
+      pollMs: 60_000,
+    },
   );
   const shop = shopQuery.data?.business ?? null;
   const ordersQuery = useCachedQuery<{ orders: OrderView[] }>(
     `orders:${user?.id ?? "anonymous"}`,
     "/api/orders",
-    { staleMs: 10_000 },
+    {
+      staleMs: 10_000,
+      realtimeTypes: ["orders", "location"],
+      pollMs: 15_000,
+    },
   );
   const activeOrders = useMemo(
     () =>
@@ -176,33 +193,14 @@ export function CartPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-              Commande
-            </p>
-            <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
-              <ShoppingBag className="size-6" />
-              Mon panier
-              {count > 0 && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                  {count}
-                </span>
-              )}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Vérifiez vos articles, indiquez votre adresse et commandez.
-            </p>
-          </div>
-          <Button variant="outline" asChild>
-            <Link href="/commandes">
-              <Truck />
-              Mes commandes
-            </Link>
-          </Button>
-        </div>
-
+      <AppHeaderSlot name="actions">
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/commandes" aria-label="Mes commandes" title="Mes commandes">
+            <Truck className="size-5" />
+          </Link>
+        </Button>
+      </AppHeaderSlot>
+      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         {activeOrders.length > 0 && (
           <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3 text-xs">
             <p className="font-medium">

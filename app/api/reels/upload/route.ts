@@ -5,6 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { CATALOG_CHANNEL, publishRealtime } from "@/lib/realtime";
 import {
   deleteS3Object,
   getS3Bucket,
@@ -204,6 +205,8 @@ export async function POST(request: Request) {
         productId: linkedProduct?.id ?? null,
       },
     });
+
+    await publishRealtime(CATALOG_CHANNEL, "reels");
 
     return NextResponse.json(
       {

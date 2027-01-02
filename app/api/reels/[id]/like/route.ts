@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { notifyReelLike } from "@/lib/notifications";
 import { getPrisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
+import { CATALOG_CHANNEL, publishRealtime } from "@/lib/realtime";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -61,6 +62,8 @@ export async function POST(_request: Request, { params }: RouteParams) {
   }
 
   const likeCount = await prisma.reelLike.count({ where: { reelId: id } });
+
+  await publishRealtime(CATALOG_CHANNEL, "reels");
 
   return NextResponse.json(
     { liked: !existing, likeCount },

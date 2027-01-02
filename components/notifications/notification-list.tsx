@@ -10,25 +10,23 @@ import {
   Truck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
-
-interface Notification {
-  id: string;
-  type: string;
-  title: string;
-  message: string;
-  data?: Record<string, unknown>;
-  isRead: boolean;
-  createdAt: string;
-}
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import {
+  NOTIFICATIONS_URL,
+  notificationsCacheKey,
+  type NotificationItem,
+  type NotificationsPayload,
+} from "@/lib/notifications-shared";
 
 interface NotificationListProps {
   onClose: () => void;
   onMarkAllRead: () => void;
-  onNotificationRead?: () => void;
 }
 
 const NOTIFICATION_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -44,49 +42,45 @@ const NOTIFICATION_ICONS: Record<string, React.ComponentType<{ className?: strin
 
 /**
  * Liste déroulante des notifications de l'utilisateur.
+ * S'appuie sur le cache partagé avec la cloche : affichage instantané à
+ * l'ouverture et mise à jour en temps réel sans requête supplémentaire.
  */
 export function NotificationList({
   onClose,
   onMarkAllRead,
-  onNotificationRead,
 }: NotificationListProps) {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const router = useRouter();
+  const notificationsQuery = useCachedQuery<NotificationsPayload>(
+    notificationsCacheKey(user?.id ?? "anonymous"),
+    user ? NOTIFICATIONS_URL : null,
+    {
+      enabled: Boolean(user),
+      staleMs: 15_000,
+      realtimeTypes: ["notification"],
+      pollMs: 30_000,
+      fallbackError: "Impossible de charger les notifications.",
+    },
+  );
+  const notifications = notificationsQuery.data?.notifications ?? [];
+  const loading = notificationsQuery.loading;
 
-  const loadNotifications = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/notifications?limit=20");
-      if (!res.ok) throw new Error("Failed to load notifications");
-      const data = await res.json();
-      setNotifications(data.notifications ?? []);
-    } catch (error) {
-      console.error("[notifications] load failed:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadNotifications();
-  }, []);
-
-  const handleNotificationClick = async (notification: Notification) => {
-    // Marquer comme lue.
+  const handleNotificationClick = async (notification: NotificationItem) => {
+    // Marquer comme lue (mise à jour immédiate du cache partagé).
     if (!notification.isRead) {
       try {
         const response = await fetch(`/api/notifications/${notification.id}/read`, {
           method: "POST",
         });
         if (response.ok) {
-          setNotifications((prev) =>
-            prev.map((n) =>
-              n.id === notification.id ? { ...n, isRead: true } : n,
+          notificationsQuery.mutate((current) => ({
+            ...current,
+            unreadCount: Math.max(0, current.unreadCount - 1),
+            notifications: current.notifications.map((item) =>
+              item.id === notification.id ? { ...item, isRead: true } : item,
             ),
-          );
-          onNotificationRead?.();
+          }));
         }
       } catch (error) {
         console.error("[notifications] mark read failed:", error);
@@ -146,12 +140,19 @@ export function NotificationList({
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      setNotifications((prev) =>
-        prev.map((n) => ({ ...n, isRead: true, readAt: new Date().toISOString() })),
-      );
+      notificationsQuery.mutate((current) => ({
+        ...current,
+        unreadCount: 0,
+        notifications: current.notifications.map((item) => ({
+          ...item,
+          isRead: true,
+          readAt: new Date().toISOString(),
+        })),
+      }));
       onMarkAllRead();
     } catch (error) {
       console.error("[notifications] mark all read failed:", error);
+      toast.error("Impossible de marquer les notifications comme lues.");
     } finally {
       setMarkingAllRead(false);
     }
@@ -241,7 +242,7 @@ export function NotificationList({
                     <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
                       {notification.message}
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                       {formatRelativeTime(notification.createdAt)}
                     </p>
                   </div>

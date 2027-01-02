@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/app-shell";
 import { CallLink, OrderCard } from "@/components/orders/order-card";
 import { useCachedQuery } from "@/hooks/use-cached-query";
-import { useRealtime } from "@/hooks/use-realtime";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -55,6 +54,8 @@ export function OrdersPage() {
     "/api/orders",
     {
       staleMs: 10_000,
+      realtimeTypes: ["orders", "location"],
+      pollMs: 15_000,
       fallbackError:
         "Impossible de charger vos commandes. Vérifiez votre connexion.",
     },
@@ -67,11 +68,6 @@ export function OrdersPage() {
   const error = ordersQuery.error;
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const announcedRef = useRef<Set<string>>(new Set());
-  const { revalidate } = ordersQuery;
-
-  useRealtime(() => {
-    void revalidate();
-  });
 
   useEffect(() => {
     for (const order of orders) {
@@ -87,14 +83,6 @@ export function OrdersPage() {
       }
     }
   }, [orders]);
-
-  // Repli silencieux si le flux SSE est indisponible.
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void revalidate();
-    }, 15_000);
-    return () => window.clearInterval(interval);
-  }, [revalidate]);
 
   // Lien profond depuis une notification push : ?order=<id>.
   const deepLinkHandledRef = useRef<string | null>(null);
@@ -169,28 +157,7 @@ export function OrdersPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-              Achats
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-              Mes commandes
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Suivez vos livraisons en direct, confirmez la réception et clôturez
-              vos achats.
-            </p>
-          </div>
-          <Button variant="outline" asChild>
-            <Link href="/panier">
-              <ShoppingBag />
-              Mon panier
-            </Link>
-          </Button>
-        </div>
-
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         {arrivedOrders.length > 0 && (
           <Card className="border-violet-500/40 bg-violet-500/5 shadow-none">
             <CardHeader className="pb-2">
