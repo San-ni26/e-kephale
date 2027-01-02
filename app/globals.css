@@ -90,39 +90,41 @@ select:focus-visible {
   --tw-ring-color: color-mix(in srgb, var(--ring) 20%, transparent);
 }
 
+html,
+body {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  touch-action: manipulation;
-  overscroll-behavior: none;
-  /* Prendre TOUT l'écran y compris les safe areas */
-  height: 100%;
-  background-color: var(--background);
 }
 
 body {
-  background-color: var(--background);
   color: var(--foreground);
-  touch-action: manipulation;
-  overscroll-behavior: none;
-  /* Prendre TOUT l'écran */
-  height: 100%;
-  /* Pas de margin/padding par défaut */
-  margin: 0;
-  padding: 0;
 }
 
-/* Le shell couvre toujours l'intégralité de la fenêtre (y compris les safe
-   areas en PWA installée) et reste épinglé au viewport : la barre de
-   navigation, dernière enfant flex, est ainsi collée au bord bas physique. */
+/* Bloc principal commun à tous les écrans (application et authentification) :
+   il est épinglé sur toute la fenêtre, sans marge ni débordement, et prend
+   le fond du thème pour ne jamais laisser apparaître de bande noire autour. */
+.app-screen,
 .app-shell {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
-  height: 100dvh;
-  overflow: hidden;
   background-color: var(--background);
+}
+
+.app-shell {
+  overflow: hidden;
 }
 
 /* Sur l'accueil (reel plein écran sur fond noir), on demande les icônes

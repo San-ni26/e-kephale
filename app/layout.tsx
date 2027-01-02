@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 import { PwaRegister } from "@/components/pwa-register";
+import { ThemeColorSync } from "@/components/theme-color-sync";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -42,13 +43,14 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    // Barre d'état transparente : sur l'accueil (reel) et la carte, le contenu
-    // passe derrière les informations système (heure, batterie, réseau) et
-    // reste visible jusqu'au bord supérieur de l'écran. Les contrôles des
-    // pages réservent env(safe-area-inset-top) pour rester lisibles.
+    // Sur iOS 26/27 en PWA installée, `black-translucent` réduit la hauteur
+    // du viewport et laisse le système dessiner des bandes noires en haut et
+    // en bas. Une barre d'état opaque supprime ces bandes ; sa couleur est
+    // synchronisée avec le contenu (theme-color + fond du shell) pour se
+    // fondre dans chaque écran, reel et carte compris.
     // iOS ne lit cette balise qu'à l'installation : supprimer puis ré-ajouter
     // l'icône sur l'écran d'accueil pour en bénéficier.
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "e-Kephale",
   },
   formatDetection: {
@@ -87,6 +89,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           enableSystem
           disableTransitionOnChange
         >
+          <ThemeColorSync />
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster />
         </ThemeProvider>
