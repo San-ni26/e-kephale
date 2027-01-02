@@ -119,10 +119,18 @@ body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
-  height: 100dvh;
   overflow: hidden;
   background-color: var(--background);
+}
+
+/* En PWA installée avec barre d'état translucide, iOS 26/27 retire la
+   safe-area basse de la hauteur du viewport : le script de app/layout.tsx
+   fournit la hauteur physique réelle dans --app-height pour que la barre de
+   navigation et son fond restent collés au bord bas de l'écran. */
+@media (display-mode: standalone) {
+  .app-shell {
+    height: var(--app-height, 100dvh);
+  }
 }
 
 /* Sur l'accueil (reel plein écran sur fond noir), la barre d'état reprend le
