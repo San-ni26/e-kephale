@@ -127,6 +127,20 @@ body {
   overflow: hidden;
 }
 
+/* Marge basse des pages scrollables : le contenu défile jusque derrière la
+   barre de navigation flottante (mobile) pour éviter une bande vide sous
+   celle-ci, tout en gardant un espace suffisant pour le dernier élément.
+   Sur ordinateur la navigation est dans le flux : marge standard. */
+.app-page-bottom {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .app-page-bottom {
+    padding-bottom: 1.5rem;
+  }
+}
+
 /* Sur l'accueil (reel plein écran sur fond noir), on demande les icônes
    système claires même en thème clair pour qu'elles restent lisibles. */
 html:has(.app-shell[data-immersive="reel"]) {

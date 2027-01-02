@@ -200,7 +200,7 @@ export function CartPage() {
           </Link>
         </Button>
       </AppHeaderSlot>
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-4xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         {activeOrders.length > 0 && (
           <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3 text-xs">
             <p className="font-medium">

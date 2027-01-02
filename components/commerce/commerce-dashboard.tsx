@@ -1157,7 +1157,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
           </Link>
         </Button>
       </AppHeaderSlot>
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-4xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}
@@ -1190,7 +1190,7 @@ export function CommerceDashboard({ businessId }: { businessId: string }) {
               </SelectContent>
             </Select>
           </div>
-          <TabsList className="hidden w-full justify-start overflow-x-auto sm:inline-flex">
+          <TabsList className="no-scrollbar hidden w-full justify-start overflow-x-auto sm:inline-flex">
             <TabsTrigger value="orders">
               Commandes
               {pendingOrders.length > 0 && (

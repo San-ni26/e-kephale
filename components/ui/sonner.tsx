@@ -13,6 +13,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
 
+  // Sur mobile, les toasts restent au-dessus de la barre de navigation
+  // flottante pour ne jamais la recouvrir.
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
@@ -32,6 +34,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      mobileOffset={{
+        bottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))",
+        left: "1rem",
+        right: "1rem",
+      }}
       {...props}
     />
   )

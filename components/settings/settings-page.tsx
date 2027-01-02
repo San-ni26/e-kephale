@@ -180,7 +180,7 @@ function ProfileSection() {
               Membre depuis le {formatLongDate(user.createdAt)}
             </p>
           </div>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="shrink-0">
             <Link href="/profil">Voir le profil</Link>
           </Button>
         </div>
@@ -661,7 +661,7 @@ export function SettingsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         <ProfileSection />
         <ActivitySection />
         <PasswordSection />

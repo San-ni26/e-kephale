@@ -47,6 +47,7 @@ import { Input } from "@/components/ui/input";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
 import { AppHeaderSlot, useAppHeaderTitle } from "@/lib/app-header-context";
+import { useHideMobileNav } from "@/lib/app-nav-context";
 import { getInitials, formatMessageTime, formatShortDate } from "@/lib/format";
 import {
   MAX_MESSAGE_IMAGE_BYTES,
@@ -818,6 +819,11 @@ export function MessagesPage() {
     activeId ? { title: threadTitle, subtitle: threadSubtitle } : null,
   );
 
+  // Dans une discussion ouverte sur mobile, la barre flottante disparaît pour
+  // laisser le bloc de saisie occuper le bas de l'écran sans que la barre ne
+  // remonte avec le clavier. Sur ordinateur, elle reste dans le flux.
+  useHideMobileNav(Boolean(activeId));
+
   return (
     <div className="flex h-full min-h-0">
       {activeId && (
@@ -928,7 +934,7 @@ export function MessagesPage() {
           </div>
         </div>
 
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
           {inboxLoading ? (
             <div className="flex h-40 items-center justify-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
@@ -1210,7 +1216,7 @@ export function MessagesPage() {
 
             <form
               onSubmit={handleSend}
-              className="shrink-0 border-t border-border/60 bg-background px-3 py-3 sm:px-5"
+              className="shrink-0 border-t border-border/60 bg-background px-3 pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] pt-3 sm:px-5 lg:pb-3"
             >
               {recording ? (
                 <div className="mx-auto flex max-w-3xl items-center gap-2.5 rounded-2xl border border-border bg-card px-2.5 py-2 shadow-sm sm:gap-3 sm:px-3">

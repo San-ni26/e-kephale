@@ -453,16 +453,15 @@ export function ProfilePage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl pb-10">
+      <div className="mx-auto w-full max-w-3xl app-page-bottom">
         {/* Bannière */}
-        <div className="relative h-32 bg-gradient-to-br from-primary via-primary/70 to-muted sm:h-40">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,transparent,rgba(0,0,0,0.35))]" />
+        <div className="relative h-32 bg-gradient-to-br from-primary via-primary/80 to-primary/45 sm:h-40">
           <div className="absolute inset-x-0 top-0 flex items-center justify-end p-3 sm:p-4">
             <Button
               asChild
               size="sm"
               variant="secondary"
-              className="bg-black/30 text-white backdrop-blur hover:bg-black/50"
+              className="border border-border/50 bg-background/85 text-foreground shadow-sm backdrop-blur hover:bg-background"
             >
               <Link href="/parametres">
                 <Settings />
@@ -474,7 +473,7 @@ export function ProfilePage() {
 
         <div className="px-4 sm:px-6">
           {/* Avatar + actions */}
-          <div className="-mt-12 flex items-end justify-between gap-3 sm:-mt-14">
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-3 sm:-mt-14">
             <div className="relative">
               <UserAvatar
                 name={displayName}
@@ -519,7 +518,7 @@ export function ProfilePage() {
               )}
             </div>
 
-            <div className="mb-1 flex shrink-0 gap-2">
+            <div className="mb-1 ml-auto flex shrink-0 gap-2">
               <Button asChild size="sm" variant="outline">
                 <Link href="/parametres">Modifier</Link>
               </Button>
@@ -531,14 +530,15 @@ export function ProfilePage() {
           </div>
 
           {/* Identité */}
-          <div className="mt-3">
-            <h2 className="text-xl font-semibold tracking-tight">
+          <div className="mt-3 min-w-0">
+            <h2 className="break-words text-xl font-semibold tracking-tight">
               {displayName}
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              @{handle} · Membre depuis le{" "}
-              {formatLongDate(profile.user.createdAt)}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              <span className="max-w-full truncate">@{handle}</span>
+              <span aria-hidden="true">·</span>
+              <span>Membre depuis le {formatLongDate(profile.user.createdAt)}</span>
+            </div>
             {profile.user.bio ? (
               <p className="mt-2 whitespace-pre-line text-sm leading-6">
                 {profile.user.bio}
@@ -590,31 +590,35 @@ export function ProfilePage() {
 
           {/* Onglets */}
           <Tabs defaultValue="videos" className="mt-5">
-            <TabsList
-              variant="line"
-              className="w-full justify-start gap-2 border-b border-border/70 p-0"
-            >
-              <TabsTrigger value="videos" className="flex-none px-3">
-                <Film />
-                Vidéos
-                <span className="font-mono text-[10px] text-muted-foreground">
-                  {profile.reels.length}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger value="shop" className="flex-none px-3">
-                <Store />
-                Boutique
-                {profile.shopReels.length > 0 && (
+            {/* Le conteneur défile horizontalement sur les petits écrans sans
+                rogner le soulignement de l'onglet actif. */}
+            <div className="no-scrollbar overflow-x-auto border-b border-border/70 pb-1.5">
+              <TabsList
+                variant="line"
+                className="w-max justify-start gap-2 p-0"
+              >
+                <TabsTrigger value="videos" className="flex-none px-3">
+                  <Film />
+                  Vidéos
                   <span className="font-mono text-[10px] text-muted-foreground">
-                    {profile.shopReels.length}
+                    {profile.reels.length}
                   </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="liked" className="flex-none px-3">
-                <Heart />
-                J&apos;aime
-              </TabsTrigger>
-            </TabsList>
+                </TabsTrigger>
+                <TabsTrigger value="shop" className="flex-none px-3">
+                  <Store />
+                  Boutique
+                  {profile.shopReels.length > 0 && (
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {profile.shopReels.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="liked" className="flex-none px-3">
+                  <Heart />
+                  J&apos;aime
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
             <TabsContent value="videos" className="mt-4">
               {profile.reels.length === 0 ? (

@@ -75,7 +75,7 @@ export function CommerceListPage() {
           <Plus className="size-5" />
         </Button>
       </AppHeaderSlot>
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-4xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />

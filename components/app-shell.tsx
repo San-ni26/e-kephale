@@ -30,6 +30,7 @@ import {
   AppHeaderContext,
   type AppHeaderTitleOverride,
 } from "@/lib/app-header-context";
+import { AppNavProvider } from "@/lib/app-nav-context";
 import {
   checkAuth,
   readCachedAuthUser,
@@ -225,6 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const [headerOverride, setHeaderOverride] =
     useState<AppHeaderTitleOverride | null>(null);
+  const [mobileNavHidden, setMobileNavHidden] = useState(false);
   const [headerSlots, setHeaderSlots] = useState<{
     left: HTMLDivElement | null;
     actions: HTMLDivElement | null;
@@ -264,6 +266,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       <AppHeaderContext.Provider value={headerContextValue}>
+        <AppNavProvider setMobileHidden={setMobileNavHidden}>
         <div
           className="app-shell flex flex-col bg-background"
           data-immersive={immersiveKind}
@@ -299,22 +302,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </header>
           )}
-          <main
-            className={cn(
-              "relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overflow-auto",
-              !immersive &&
-                "pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0",
-            )}
-          >
+          <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overflow-auto">
             {loading || !user ? <AuthLoading /> : children}
           </main>
 
           {/* Sur mobile, la navigation flotte au-dessus du contenu (style
               WhatsApp actuel) : le reel et la carte occupent tout l'écran
-              derrière elle. Sur ordinateur, elle reste dans le flux. */}
+              derrière elle et les pages scrollables amènent leur contenu
+              derrière la pilule grâce à `.app-page-bottom`. Sur ordinateur,
+              elle reste dans le flux. */}
           <nav
             aria-label="Navigation principale"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom,0px),0.5rem)] lg:static lg:z-auto lg:flex-none lg:px-0 lg:pb-0 lg:pt-1"
+            className={cn(
+              "pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom,0px),0.5rem)] lg:static lg:z-auto lg:flex-none lg:px-0 lg:pb-0 lg:pt-1",
+              mobileNavHidden && "max-lg:hidden",
+            )}
           >
             <ul className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-full border border-border/60 bg-background/80 p-1.5 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.35)] backdrop-blur-2xl supports-[backdrop-filter]:bg-background/70 lg:w-fit lg:max-w-none lg:items-center lg:justify-center lg:gap-1 lg:border-border/70 lg:bg-background/95 lg:p-1.5 lg:pb-1.5 lg:shadow-lg lg:shadow-black/5">
               {NAV_ITEMS.map((item) => {
@@ -379,8 +381,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             </ul>
           </nav>
 
-          {user && !loading && <PushNotificationPrompt />}
+          {user && !loading && (
+            <div className={cn(mobileNavHidden && "max-lg:hidden")}>
+              <PushNotificationPrompt />
+            </div>
+          )}
         </div>
+        </AppNavProvider>
       </AppHeaderContext.Provider>
     </AuthContext.Provider>
   );

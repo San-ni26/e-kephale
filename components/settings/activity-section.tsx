@@ -62,14 +62,14 @@ export function ActivitySection() {
 
   return (
     <section className="space-y-3">
-      <div className="flex items-end justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Activité</h2>
           <p className="text-sm text-muted-foreground">
             Ouvrez un compte commercial ou devenez livreur e-Kephale.
           </p>
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div className="flex shrink-0 flex-wrap gap-1">
           <Button variant="ghost" size="sm" asChild>
             <Link href="/panier">
               <ShoppingBag />

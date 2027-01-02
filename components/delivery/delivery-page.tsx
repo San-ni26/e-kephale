@@ -450,11 +450,13 @@ export function DeliveryPage() {
   if (!isDeliverer || !profile) {
     return (
       <div className="h-full overflow-y-auto">
-        <DeliveryRegisterForm
-          onRegistered={(nextProfile) => {
-            profileQuery.mutate({ deliverer: nextProfile });
-          }}
-        />
+        <div className="app-page-bottom mx-auto w-full max-w-xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
+          <DeliveryRegisterForm
+            onRegistered={(nextProfile) => {
+              profileQuery.mutate({ deliverer: nextProfile });
+            }}
+          />
+        </div>
       </div>
     );
   }
@@ -512,7 +514,7 @@ export function DeliveryPage() {
           </Link>
         </Button>
       </AppHeaderSlot>
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         <Card className="border-border/70 shadow-none">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
             <div>
@@ -912,7 +914,7 @@ export function DeliveryPage() {
         }}
       >
         {selectedOrder && (
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle className="font-mono text-base">
                 Commande {selectedOrder.reference}

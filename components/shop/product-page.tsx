@@ -163,7 +163,7 @@ export function ProductPage({ productId }: { productId: string }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         <Card className="border-border/70 shadow-none">
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">

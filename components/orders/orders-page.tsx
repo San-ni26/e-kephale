@@ -157,7 +157,7 @@ export function OrdersPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+      <div className="app-page-bottom mx-auto w-full max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6">
         {arrivedOrders.length > 0 && (
           <Card className="border-violet-500/40 bg-violet-500/5 shadow-none">
             <CardHeader className="pb-2">

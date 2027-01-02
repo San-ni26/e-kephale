@@ -236,7 +236,7 @@ export function ShopPage({ businessId }: { businessId: string }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-4 sm:px-6 sm:pt-5 lg:pt-6">
+      <div className="app-page-bottom mx-auto w-full max-w-5xl px-4 pt-4 sm:px-6 sm:pt-5 lg:pt-6">
         <section className="overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-sm">
           <div className="relative aspect-[16/9] min-h-44 w-full overflow-hidden bg-neutral-950 sm:aspect-[21/8] sm:min-h-60">
             {business.coverImageUrl ? (
