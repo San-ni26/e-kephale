@@ -42,9 +42,13 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    // Barre d'état transparente : le contenu (reel, carte) passe derrière
-    // les informations système du téléphone.
-    statusBarStyle: "black-translucent",
+    // Sur iOS 26/27, `black-translucent` fait dessiner par le système une
+    // bande sous la barre de navigation (~62 px, inaccessible au DOM) et
+    // raccourcit la page. Une barre d'état opaque supprime cette bande et
+    // laisse la page occuper tout l'écran jusqu'au bord bas.
+    // iOS ne lit cette balise qu'à l'installation : il faut supprimer puis
+    // ré-ajouter l'icône sur l'écran d'accueil pour en bénéficier.
+    statusBarStyle: "default",
     title: "e-Kephale",
   },
   formatDetection: {
@@ -53,7 +57,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "transparent",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
@@ -66,11 +73,6 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-// Sur iOS 26 en mode standalone, le viewport exclut la safe-area basse
-// (~34 px) : innerHeight = hauteur physique - safe-area. On mesure l'écart
-// avec l'écran pour étendre le shell jusqu'au bord physique.
-const PWA_VIEWPORT_SCRIPT = `(function(){try{var standalone=window.navigator.standalone===true;if(!standalone)return;var root=document.documentElement;function sync(){var sw=window.screen?window.screen.width:0,sh=window.screen?window.screen.height:0;var portrait=window.innerHeight>=window.innerWidth;var physical=portrait?Math.max(sw,sh):Math.min(sw,sh);var inner=window.innerHeight;var diff=physical-inner;if(diff>0&&diff<=120){root.style.setProperty("--app-height",physical+"px");}else{root.style.removeProperty("--app-height");}}sync();window.addEventListener("resize",sync);window.addEventListener("orientationchange",sync);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);document.addEventListener("DOMContentLoaded",sync);window.addEventListener("load",sync);setTimeout(sync,50);setTimeout(sync,300);}catch(e){}})();`;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -78,9 +80,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: PWA_VIEWPORT_SCRIPT }} />
-      </head>
       <body className="flex min-h-full flex-col">
         <ThemeProvider
           attribute="class"

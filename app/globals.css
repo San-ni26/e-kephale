@@ -113,16 +113,10 @@ body {
    navigation, dernière enfant flex, est ainsi collée au bord bas physique. */
 .app-shell {
   position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   height: 100dvh;
-  /* Sur iOS installé (PWA), iOS 26 retire la safe-area basse de la hauteur
-     du viewport : le script de app/layout.tsx fournit alors la hauteur
-     physique réelle dans --app-height pour que la nav reste collée en bas. */
-  height: var(--app-height, 100dvh);
   overflow: hidden;
   background-color: var(--background);
 }
