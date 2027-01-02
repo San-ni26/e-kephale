@@ -66,6 +66,11 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
+// Sur iOS 26 en mode standalone, le viewport exclut la safe-area basse
+// (~34 px) : innerHeight = hauteur physique - safe-area. On mesure l'écart
+// avec l'écran pour étendre le shell jusqu'au bord physique.
+const PWA_VIEWPORT_SCRIPT = `(function(){try{var standalone=window.navigator.standalone===true;if(!standalone)return;var root=document.documentElement;function sync(){var sw=window.screen?window.screen.width:0,sh=window.screen?window.screen.height:0;var portrait=window.innerHeight>=window.innerWidth;var physical=portrait?Math.max(sw,sh):Math.min(sw,sh);var inner=window.innerHeight;var diff=physical-inner;if(diff>0&&diff<=120){root.style.setProperty("--app-height",physical+"px");}else{root.style.removeProperty("--app-height");}}sync();window.addEventListener("resize",sync);window.addEventListener("orientationchange",sync);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);document.addEventListener("DOMContentLoaded",sync);window.addEventListener("load",sync);setTimeout(sync,50);setTimeout(sync,300);}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -73,6 +78,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PWA_VIEWPORT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <ThemeProvider
           attribute="class"
