@@ -186,6 +186,21 @@ html:has(.app-shell[data-immersive="reel"]) {
   label, small, .text-sm {
     font-size: 1rem !important; /* 16px au lieu de plus petit */
   }
+  
+  /* Exception: garder la taille originale pour la barre de navigation */
+  nav[aria-label="Navigation principale"] {
+    font-size: 10px !important;
+  }
+  
+  nav[aria-label="Navigation principale"] * {
+    font-size: inherit !important;
+  }
+  
+  /* Taille des icônes dans la navigation */
+  nav[aria-label="Navigation principale"] svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
 }
 
 /* ── Utilities & effects ─────────────────────────────────────────────────── */
